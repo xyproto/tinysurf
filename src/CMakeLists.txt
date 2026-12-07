@@ -9,6 +9,7 @@ add_custom_command(
   DEPENDS ${PROJECT_SOURCE_DIR}/resources/SearchEngines
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/bin2c.cmake
   VERBATIM)
+add_custom_target(tinyfox_search_engines DEPENDS ${TINYFOX_GEN}/search_engines.inc)
 
 set(HOST_TOOLS_DIR ${CMAKE_BINARY_DIR}/host-tools)
 if(TINYFOX_HOST_C_COMPILER)
