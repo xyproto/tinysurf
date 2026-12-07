@@ -6,13 +6,13 @@
  * Copyright 2008 Michael Drake <tlsa@netsurf-browser.org>
  * Copyright 2020 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -42,8 +42,8 @@
 #include "utils/string.h"
 #include "utils/ascii.h"
 #include "utils/nsurl.h"
-#include "tinyfox/plot_style.h"
-#include "tinyfox/browser_window.h"
+#include "tinysurf/plot_style.h"
+#include "tinysurf/browser_window.h"
 #include "css/hints.h"
 #include "desktop/frame_types.h"
 #include "content/content_factory.h"
@@ -1030,7 +1030,7 @@ static bool box_frameset(dom_node *n,
 	bool ok;
 
 	if (content->frameset) {
-		NSLOG(tinyfox, INFO, "Error: multiple framesets in document.");
+		NSLOG(tinysurf, INFO, "Error: multiple framesets in document.");
 		/* Don't convert children */
 		if (convert_children)
 			*convert_children = false;
@@ -1267,7 +1267,7 @@ static bool box_image_select_srcset(dom_node *node,
 				       auto_size,
 				       &source_size);
 	if (error != CSS_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      ERROR,
 		      "Unable to evaluate image sizes: %d",
 		      error);

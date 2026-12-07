@@ -4,7 +4,7 @@ if(WIN32)
   message(STATUS "Windows Check tests omit assertion death tests because fork is unavailable")
   set(dictionary "")
   foreach(index RANGE 0 16383)
-    string(SHA256 word "tinyfox-${index}")
+    string(SHA256 word "tinysurf-${index}")
     string(APPEND dictionary "${word}\n")
   endforeach()
   file(WRITE ${TESTROOT}/words "${dictionary}")
@@ -67,8 +67,8 @@ foreach(test ${TESTS})
     _POSIX_C_SOURCE=200809L
     _XOPEN_SOURCE=600
     nsgtk
-    "TINYFOX_BUILTIN_LOG_FILTER=\"level:WARNING\""
-    "TINYFOX_BUILTIN_VERBOSE_FILTER=\"level:DEBUG\""
+    "TINYSURF_BUILTIN_LOG_FILTER=\"level:WARNING\""
+    "TINYSURF_BUILTIN_VERBOSE_FILTER=\"level:DEBUG\""
     "TESTROOT=\"${TESTROOT}\""
     WITH_UTF8PROC)
   target_compile_options(test_${test} PRIVATE
@@ -82,7 +82,7 @@ endforeach()
 target_link_libraries(test_svgpath PRIVATE libsvgtiny)
 target_link_libraries(test_image_select PRIVATE libcss m)
 target_include_directories(test_searchweb PRIVATE ${PROJECT_BINARY_DIR}/src/gen)
-add_dependencies(test_searchweb tinyfox_search_engines)
+add_dependencies(test_searchweb tinysurf_search_engines)
 target_link_libraries(test_hashmap PRIVATE malloc_fig)
 if(WIN32)
   target_link_options(test_hashmap PRIVATE -Wl,--wrap=malloc)

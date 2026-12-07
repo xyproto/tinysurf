@@ -75,11 +75,11 @@ def png_center(path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--browser", required=True, help="path to tinyfox executable")
+    parser.add_argument("--browser", required=True, help="path to tinysurf executable")
     args = parser.parse_args()
     executable = str(pathlib.Path(args.browser).resolve())
 
-    with tempfile.TemporaryDirectory(prefix="tinyfox screenshot ") as tmp:
+    with tempfile.TemporaryDirectory(prefix="tinysurf screenshot ") as tmp:
         directory = pathlib.Path(tmp)
         page = directory / "red page.html"
         page.write_text("<!doctype html><style>html,body{background:#e02040}</style>",

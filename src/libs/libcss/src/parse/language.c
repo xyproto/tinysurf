@@ -1196,7 +1196,7 @@ reportInvalid(const char *what, const parserutils_vector *vector, int32_t ctx)
 	const css_token *token;
 
 	if (enabled < 0) {
-		enabled = getenv("TINYFOX_CSS_REPORT") != NULL;
+		enabled = getenv("TINYSURF_CSS_REPORT") != NULL;
 	}
 	if (!enabled || vector == NULL ||
 	    parserutils_vector_peek(vector, ctx) == NULL) {

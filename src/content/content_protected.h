@@ -2,13 +2,13 @@
  * Copyright 2005-2007 James Bursa <bursa@users.sourceforge.net>
  * Copyright 2003 Philip Pemberton <philpem@users.sourceforge.net>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -24,14 +24,14 @@
  * The content functions manipulate struct contents, which correspond to URLs.
  */
 
-#ifndef TINYFOX_CONTENT_CONTENT_PROTECTED_H_
-#define TINYFOX_CONTENT_CONTENT_PROTECTED_H_
+#ifndef TINYSURF_CONTENT_CONTENT_PROTECTED_H_
+#define TINYSURF_CONTENT_CONTENT_PROTECTED_H_
 
 #include <stdio.h>
 #include <libwapcaplet/libwapcaplet.h>
 
-#include "tinyfox/content_type.h"
-#include "tinyfox/mouse.h" /* mouse state enums */
+#include "tinysurf/content_type.h"
+#include "tinysurf/mouse.h" /* mouse state enums */
 
 struct nsurl;
 struct content_redraw_data;

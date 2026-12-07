@@ -1,7 +1,7 @@
-TinyFox logging
+TinySurf logging
 ===============
 
-TinyFox has a large number of internal diagnostic messages which can
+TinySurf has a large number of internal diagnostic messages which can
 be viewed by the developer (or user if they wish)
 
 Each message has a category and a level which can be used to control
@@ -26,26 +26,26 @@ Compilation control
 At compilation time the logging behaviour can be controlled by using
 configuration overrides in a Makefile.config The parameters are:
 
-  - TINYFOX_USE_NSLOG  
-  This controls if the TinyFox logging library (nslog) is used to
+  - TINYSURF_USE_NSLOG  
+  This controls if the TinySurf logging library (nslog) is used to
   allow comprehensive filtering of messages. The value defaults to
   AUTO which will use pkg-config to locate the library and enable if
   present. If set to NO or the library cannot be located the browsers
   logging will revert to simple boolean enabled/disabled logging
   controlled by the -v command line switch.
   
-  - TINYFOX_LOG_LEVEL  
-  This controls what level of message is compiled into the TinyFox
+  - TINYSURF_LOG_LEVEL  
+  This controls what level of message is compiled into the TinySurf
   binary. The default value is VERBOSE and when not using nslog this
   value is also used to select what level of logging is shown with the
   -v command line switch.
   
-  - TINYFOX_BUILTIN_LOG_FILTER  
+  - TINYSURF_BUILTIN_LOG_FILTER  
   When using nslog this sets the default non-verbose filter. The
   default value ("level:WARNING") shows all messages of level WARNING
   and above
 
-  - TINYFOX_BUILTIN_VERBOSE_FILTER  
+  - TINYSURF_BUILTIN_VERBOSE_FILTER  
   When using nslog this sets the default verbose filter. The default
   value ("level:VERBOSE") shows all messages of level VERBOSE and
   above. The verbose level is selected from the commandline with the
@@ -70,9 +70,9 @@ The main command line switches that control logging are:
 
 Examples:
 
-    ./tinyfox --log_filter="level:INFO"
-    ./tinyfox -v --verbose_filter="(cat:layout && level:DEBUG)"
-    ./tinyfox -v --verbose_filter="((cat:layout && level:DEBUG) || level:INFO)"
+    ./tinysurf --log_filter="level:INFO"
+    ./tinysurf -v --verbose_filter="(cat:layout && level:DEBUG)"
+    ./tinysurf -v --verbose_filter="((cat:layout && level:DEBUG) || level:INFO)"
 
 Options
 -------
@@ -86,7 +86,7 @@ Adding messages
 Messages can be easily added by including the utils/log.h header and
 he NSLOG() macro. for example
 
-    NSLOG(tinyfox, INFO, "An example message %d", example_func());
+    NSLOG(tinysurf, INFO, "An example message %d", example_func());
 
 nslog
 -----

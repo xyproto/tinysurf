@@ -1,19 +1,19 @@
-set(TINYFOX_GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
-file(MAKE_DIRECTORY ${TINYFOX_GEN})
+set(TINYSURF_GEN ${CMAKE_CURRENT_BINARY_DIR}/gen)
+file(MAKE_DIRECTORY ${TINYSURF_GEN})
 
 add_custom_command(
-  OUTPUT ${TINYFOX_GEN}/search_engines.inc
+  OUTPUT ${TINYSURF_GEN}/search_engines.inc
   COMMAND ${CMAKE_COMMAND} -DINPUT=${PROJECT_SOURCE_DIR}/resources/SearchEngines
-    -DOUTPUT=${TINYFOX_GEN}/search_engines.inc -DNAME=tinyfox_search_engines
+    -DOUTPUT=${TINYSURF_GEN}/search_engines.inc -DNAME=tinysurf_search_engines
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/bin2c.cmake
   DEPENDS ${PROJECT_SOURCE_DIR}/resources/SearchEngines
     ${CMAKE_CURRENT_SOURCE_DIR}/tools/bin2c.cmake
   VERBATIM)
-add_custom_target(tinyfox_search_engines DEPENDS ${TINYFOX_GEN}/search_engines.inc)
+add_custom_target(tinysurf_search_engines DEPENDS ${TINYSURF_GEN}/search_engines.inc)
 
 set(HOST_TOOLS_DIR ${CMAKE_BINARY_DIR}/host-tools)
-if(TINYFOX_HOST_C_COMPILER)
-  set(host_compiler -DCMAKE_C_COMPILER=${TINYFOX_HOST_C_COMPILER})
+if(TINYSURF_HOST_C_COMPILER)
+  set(host_compiler -DCMAKE_C_COMPILER=${TINYSURF_HOST_C_COMPILER})
 elseif(NOT CMAKE_CROSSCOMPILING)
   set(host_compiler -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER})
 endif()
@@ -42,13 +42,13 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${host_tool_sourc
 if(CMAKE_HOST_WIN32)
   set(host_executable_suffix .exe)
 endif()
-set(TINYFOX_NSGENBIND ${HOST_TOOLS_DIR}/nsgenbind${host_executable_suffix})
-set(TINYFOX_SPLIT_MESSAGES ${HOST_TOOLS_DIR}/split-messages${host_executable_suffix})
-set(TINYFOX_CSS_GEN_PARSER ${HOST_TOOLS_DIR}/css_gen_parser${host_executable_suffix})
+set(TINYSURF_NSGENBIND ${HOST_TOOLS_DIR}/nsgenbind${host_executable_suffix})
+set(TINYSURF_SPLIT_MESSAGES ${HOST_TOOLS_DIR}/split-messages${host_executable_suffix})
+set(TINYSURF_CSS_GEN_PARSER ${HOST_TOOLS_DIR}/css_gen_parser${host_executable_suffix})
 
 add_subdirectory(libs)
 
-set(TINYFOX_CORE_SOURCES
+set(TINYSURF_CORE_SOURCES
   content/content.c
   content/content_factory.c
   content/fetch.c
@@ -135,7 +135,7 @@ set(TINYFOX_CORE_SOURCES
   desktop/knockout.c
   desktop/local_history.c
   desktop/mouse.c
-  desktop/tinyfox.c
+  desktop/tinysurf.c
   desktop/page-info.c
   desktop/plot_style.c
   desktop/print.c
@@ -145,7 +145,7 @@ set(TINYFOX_CORE_SOURCES
   desktop/scrollbar.c
   desktop/search.c
   desktop/searchweb.c
-  ${TINYFOX_GEN}/search_engines.inc
+  ${TINYSURF_GEN}/search_engines.inc
   desktop/selection.c
   desktop/system_colour.c
   desktop/textarea.c
@@ -184,17 +184,17 @@ set(TINYFOX_CORE_SOURCES
   utils/utf8.c
   utils/utils.c
 )
-if(TINYFOX_FS_BACKING_STORE)
-  list(APPEND TINYFOX_CORE_SOURCES content/fs_backing_store.c)
+if(TINYSURF_FS_BACKING_STORE)
+  list(APPEND TINYSURF_CORE_SOURCES content/fs_backing_store.c)
 endif()
-if(TINYFOX_USE_WEBP)
-  list(APPEND TINYFOX_CORE_SOURCES content/handlers/image/webp.c)
+if(TINYSURF_USE_WEBP)
+  list(APPEND TINYSURF_CORE_SOURCES content/handlers/image/webp.c)
 endif()
-if(TINYFOX_USE_JPEGXL)
-  list(APPEND TINYFOX_CORE_SOURCES content/handlers/image/jpegxl.c)
+if(TINYSURF_USE_JPEGXL)
+  list(APPEND TINYSURF_CORE_SOURCES content/handlers/image/jpegxl.c)
 endif()
 
-set(TINYFOX_GTK_SOURCES
+set(TINYSURF_GTK_SOURCES
   frontends/gtk/about.c
   frontends/gtk/accelerator.c
   frontends/gtk/bitmap.c
@@ -232,22 +232,22 @@ set(TINYFOX_GTK_SOURCES
 
 add_custom_target(testament
   COMMAND ${CMAKE_COMMAND} -DROOT=${PROJECT_SOURCE_DIR}
-    -DTARGET=${TINYFOX_GEN}/testament.h
+    -DTARGET=${TINYSURF_GEN}/testament.h
     -P ${CMAKE_CURRENT_SOURCE_DIR}/tools/git-testament.cmake
   WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
-  BYPRODUCTS ${TINYFOX_GEN}/testament.h
+  BYPRODUCTS ${TINYSURF_GEN}/testament.h
   VERBATIM)
 
 set(JAVASCRIPT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/content/handlers/javascript)
-if(TINYFOX_USE_QUICKJS)
-  set(QUICKJS_GEN ${TINYFOX_GEN}/quickjs)
+if(TINYSURF_USE_QUICKJS)
+  set(QUICKJS_GEN ${TINYSURF_GEN}/quickjs)
   file(GLOB quickjs_bindings CONFIGURE_DEPENDS
     ${JAVASCRIPT_DIR}/quickjs/*.bnd ${JAVASCRIPT_DIR}/WebIDL/*.idl)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${quickjs_bindings})
   file(MAKE_DIRECTORY ${QUICKJS_GEN})
   execute_process(
-    COMMAND ${TINYFOX_NSGENBIND} -I ${JAVASCRIPT_DIR}/WebIDL
-      ${JAVASCRIPT_DIR}/quickjs/tinyfox.bnd ${QUICKJS_GEN}
+    COMMAND ${TINYSURF_NSGENBIND} -I ${JAVASCRIPT_DIR}/WebIDL
+      ${JAVASCRIPT_DIR}/quickjs/tinysurf.bnd ${QUICKJS_GEN}
     RESULT_VARIABLE nsgenbind_result
     OUTPUT_QUIET)
   if(NOT nsgenbind_result EQUAL 0)
@@ -268,7 +268,7 @@ if(TINYFOX_USE_QUICKJS)
       ${CMAKE_CURRENT_SOURCE_DIR}/tools/bin2c.cmake
     VERBATIM)
 
-  set(TINYFOX_JAVASCRIPT_SOURCES
+  set(TINYSURF_JAVASCRIPT_SOURCES
     content/handlers/javascript/content.c
     content/handlers/javascript/quickjs/qjsky.c
     content/handlers/javascript/quickjs/geometry.c
@@ -278,14 +278,14 @@ if(TINYFOX_USE_QUICKJS)
     ${QUICKJS_GEN}/prelude.js.inc
     ${nsgenbind_sources})
 else()
-  set(TINYFOX_JAVASCRIPT_SOURCES
+  set(TINYSURF_JAVASCRIPT_SOURCES
     content/handlers/javascript/fetcher.c
     content/handlers/javascript/none/none.c)
 endif()
 
 set(GTK_RES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res)
 if(WIN32)
-  function(tinyfox_copy_resource source destination)
+  function(tinysurf_copy_resource source destination)
     if(source STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res/Messages")
       return()
     endif()
@@ -297,7 +297,7 @@ if(WIN32)
           get_filename_component(directory "${source}" DIRECTORY)
           if(EXISTS "${directory}/${link}")
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${source}")
-            tinyfox_copy_resource("${directory}/${link}" "${destination}")
+            tinysurf_copy_resource("${directory}/${link}" "${destination}")
             return()
           endif()
         endif()
@@ -307,19 +307,19 @@ if(WIN32)
       file(GLOB children CONFIGURE_DEPENDS "${source}/*")
       foreach(child IN LISTS children)
         get_filename_component(name "${child}" NAME)
-        tinyfox_copy_resource("${child}" "${destination}/${name}")
+        tinysurf_copy_resource("${child}" "${destination}/${name}")
       endforeach()
     else()
       configure_file("${source}" "${destination}" COPYONLY)
     endif()
   endfunction()
-  tinyfox_copy_resource("${GTK_RES_DIR}" "${TINYFOX_GEN}/resources")
-  set(GTK_RES_DIR ${TINYFOX_GEN}/resources)
+  tinysurf_copy_resource("${GTK_RES_DIR}" "${TINYSURF_GEN}/resources")
+  set(GTK_RES_DIR ${TINYSURF_GEN}/resources)
 endif()
-file(GLOB TINYFOX_FLAT_ICONS CONFIGURE_DEPENDS
+file(GLOB TINYSURF_FLAT_ICONS CONFIGURE_DEPENDS
   "${PROJECT_SOURCE_DIR}/img/icons-*.png"
   "${PROJECT_SOURCE_DIR}/img/icons-*.svg")
-foreach(icon IN LISTS TINYFOX_FLAT_ICONS)
+foreach(icon IN LISTS TINYSURF_FLAT_ICONS)
   get_filename_component(icon_name "${icon}" NAME)
   string(REGEX REPLACE "^icons-" "" icon_path "${icon_name}")
   if(icon_path MATCHES "^(16x16|24x24|48x48)-actions-(.+)$")
@@ -327,27 +327,27 @@ foreach(icon IN LISTS TINYFOX_FLAT_ICONS)
   elseif(icon_path MATCHES "^scalable-actions-(.+)$")
     set(icon_path "scalable/actions/${CMAKE_MATCH_1}")
   endif()
-  configure_file("${icon}" "${TINYFOX_GEN}/resources/icons/${icon_path}" COPYONLY)
+  configure_file("${icon}" "${TINYSURF_GEN}/resources/icons/${icon_path}" COPYONLY)
 endforeach()
-set(MESSAGES_DIR ${TINYFOX_GEN}/messages)
-set(TINYFOX_MESSAGES)
-foreach(language ${TINYFOX_MESSAGES_LANGUAGES})
+set(MESSAGES_DIR ${TINYSURF_GEN}/messages)
+set(TINYSURF_MESSAGES)
+foreach(language ${TINYSURF_MESSAGES_LANGUAGES})
   add_custom_command(
     OUTPUT ${MESSAGES_DIR}/${language}/Messages
     COMMAND ${CMAKE_COMMAND} -E make_directory ${MESSAGES_DIR}/${language}
-    COMMAND ${TINYFOX_SPLIT_MESSAGES} -l ${language} -p gtk -f messages
+    COMMAND ${TINYSURF_SPLIT_MESSAGES} -l ${language} -p gtk -f messages
       -o ${MESSAGES_DIR}/${language}/Messages -z ${PROJECT_SOURCE_DIR}/resources/FatMessages
-    DEPENDS ${PROJECT_SOURCE_DIR}/resources/FatMessages ${TINYFOX_SPLIT_MESSAGES}
+    DEPENDS ${PROJECT_SOURCE_DIR}/resources/FatMessages ${TINYSURF_SPLIT_MESSAGES}
     VERBATIM)
-  list(APPEND TINYFOX_MESSAGES ${MESSAGES_DIR}/${language}/Messages)
+  list(APPEND TINYSURF_MESSAGES ${MESSAGES_DIR}/${language}/Messages)
   if(WIN32)
     add_custom_command(
-      OUTPUT ${TINYFOX_GEN}/resources/${language}/Messages
-      COMMAND ${CMAKE_COMMAND} -E make_directory ${TINYFOX_GEN}/resources/${language}
-      COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/${language}/Messages ${TINYFOX_GEN}/resources/${language}/Messages
+      OUTPUT ${TINYSURF_GEN}/resources/${language}/Messages
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${TINYSURF_GEN}/resources/${language}
+      COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/${language}/Messages ${TINYSURF_GEN}/resources/${language}/Messages
       DEPENDS ${MESSAGES_DIR}/${language}/Messages
       VERBATIM)
-    list(APPEND TINYFOX_MESSAGES ${TINYFOX_GEN}/resources/${language}/Messages)
+    list(APPEND TINYSURF_MESSAGES ${TINYSURF_GEN}/resources/${language}/Messages)
   endif()
 endforeach()
 add_custom_command(
@@ -355,17 +355,17 @@ add_custom_command(
   COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/en/Messages ${MESSAGES_DIR}/Messages
   DEPENDS ${MESSAGES_DIR}/en/Messages
   VERBATIM)
-list(APPEND TINYFOX_MESSAGES ${MESSAGES_DIR}/Messages)
+list(APPEND TINYSURF_MESSAGES ${MESSAGES_DIR}/Messages)
 if(WIN32)
   add_custom_command(
-    OUTPUT ${TINYFOX_GEN}/resources/Messages
-    COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/Messages ${TINYFOX_GEN}/resources/Messages
+    OUTPUT ${TINYSURF_GEN}/resources/Messages
+    COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/Messages ${TINYSURF_GEN}/resources/Messages
     DEPENDS ${MESSAGES_DIR}/Messages
     VERBATIM)
-  list(APPEND TINYFOX_MESSAGES ${TINYFOX_GEN}/resources/Messages)
+  list(APPEND TINYSURF_MESSAGES ${TINYSURF_GEN}/resources/Messages)
 endif()
 
-function(tinyfox_gresource name sourcedir)
+function(tinysurf_gresource name sourcedir)
   set(dependencies ${ARGN})
   if(NOT dependencies)
     execute_process(
@@ -389,43 +389,43 @@ function(tinyfox_gresource name sourcedir)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${GTK_RES_DIR}/${name}.gresource.xml)
   add_custom_command(
-    OUTPUT ${TINYFOX_GEN}/${name}_gresource.c
+    OUTPUT ${TINYSURF_GEN}/${name}_gresource.c
     COMMAND ${GLIB_COMPILE_RESOURCES} --generate-source --sourcedir ${sourcedir} --sourcedir ${PROJECT_SOURCE_DIR}
-      --target=${TINYFOX_GEN}/${name}_gresource.c ${GTK_RES_DIR}/${name}.gresource.xml
+      --target=${TINYSURF_GEN}/${name}_gresource.c ${GTK_RES_DIR}/${name}.gresource.xml
     DEPENDS ${GTK_RES_DIR}/${name}.gresource.xml ${dependencies}
     VERBATIM)
 endfunction()
-tinyfox_gresource(tinyfox ${GTK_RES_DIR})
-tinyfox_gresource(ui ${GTK_RES_DIR}/gtk4)
-tinyfox_gresource(messages ${MESSAGES_DIR} ${TINYFOX_MESSAGES})
+tinysurf_gresource(tinysurf ${GTK_RES_DIR})
+tinysurf_gresource(ui ${GTK_RES_DIR}/gtk4)
+tinysurf_gresource(messages ${MESSAGES_DIR} ${TINYSURF_MESSAGES})
 
-add_executable(tinyfox
-  ${TINYFOX_CORE_SOURCES}
-  ${TINYFOX_JAVASCRIPT_SOURCES}
-  ${TINYFOX_GTK_SOURCES}
-  ${TINYFOX_GEN}/tinyfox_gresource.c
-  ${TINYFOX_GEN}/ui_gresource.c
-  ${TINYFOX_GEN}/messages_gresource.c)
-add_dependencies(tinyfox testament)
-set_target_properties(tinyfox PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+add_executable(tinysurf
+  ${TINYSURF_CORE_SOURCES}
+  ${TINYSURF_JAVASCRIPT_SOURCES}
+  ${TINYSURF_GTK_SOURCES}
+  ${TINYSURF_GEN}/tinysurf_gresource.c
+  ${TINYSURF_GEN}/ui_gresource.c
+  ${TINYSURF_GEN}/messages_gresource.c)
+add_dependencies(tinysurf testament)
+set_target_properties(tinysurf PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 
 if(WIN32)
-  set_target_properties(tinyfox PROPERTIES WIN32_EXECUTABLE TRUE)
-  target_sources(tinyfox PRIVATE frontends/gtk/tinyfox.rc)
-  target_include_directories(tinyfox PRIVATE ${PROJECT_SOURCE_DIR}/img)
-  set_property(SOURCE frontends/gtk/tinyfox.rc APPEND PROPERTY OBJECT_DEPENDS
-    ${PROJECT_SOURCE_DIR}/img/tinyfox.ico)
+  set_target_properties(tinysurf PROPERTIES WIN32_EXECUTABLE TRUE)
+  target_sources(tinysurf PRIVATE frontends/gtk/tinysurf.rc)
+  target_include_directories(tinysurf PRIVATE ${PROJECT_SOURCE_DIR}/img)
+  set_property(SOURCE frontends/gtk/tinysurf.rc APPEND PROPERTY OBJECT_DEPENDS
+    ${PROJECT_SOURCE_DIR}/img/tinysurf.ico)
 endif()
 
-target_include_directories(tinyfox PRIVATE
+target_include_directories(tinysurf PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/frontends
   ${CMAKE_CURRENT_SOURCE_DIR}/content/handlers
-  ${TINYFOX_GEN})
+  ${TINYSURF_GEN})
 
-target_compile_definitions(tinyfox PRIVATE
-  ${TINYFOX_CORE_DEFINES}
+target_compile_definitions(tinysurf PRIVATE
+  ${TINYSURF_CORE_DEFINES}
   gtk
   nsgtk
   G_DISABLE_SINGLE_INCLUDES
@@ -437,23 +437,23 @@ target_compile_definitions(tinyfox PRIVATE
   _POSIX_C_SOURCE=200809L
   _BSD_SOURCE
   _DEFAULT_SOURCE
-  "GTK_RESPATH=\"${TINYFOX_GTK_RES_PATH}\""
+  "GTK_RESPATH=\"${TINYSURF_GTK_RES_PATH}\""
   WITH_GRESOURCE)
 
-target_compile_options(tinyfox PRIVATE
-  "$<$<COMPILE_LANGUAGE:C>:${TINYFOX_WARNING_FLAGS};-include;${TINYFOX_CONFIG_HEADER}>")
+target_compile_options(tinysurf PRIVATE
+  "$<$<COMPILE_LANGUAGE:C>:${TINYSURF_WARNING_FLAGS};-include;${TINYSURF_CONFIG_HEADER}>")
 
-target_link_libraries(tinyfox PRIVATE
-  ${TINYFOX_CORE_LIBRARIES}
-  $<$<BOOL:${TINYFOX_USE_QUICKJS}>:qjs>
+target_link_libraries(tinysurf PRIVATE
+  ${TINYSURF_CORE_LIBRARIES}
+  $<$<BOOL:${TINYSURF_USE_QUICKJS}>:qjs>
   PkgConfig::GTK)
 
-install(TARGETS tinyfox RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS tinysurf RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
-if(TINYFOX_BUILD_HEADLESS)
-  add_executable(tinyfox-headless
-    ${TINYFOX_CORE_SOURCES}
-    ${TINYFOX_JAVASCRIPT_SOURCES}
+if(TINYSURF_BUILD_HEADLESS)
+  add_executable(tinysurf-headless
+    ${TINYSURF_CORE_SOURCES}
+    ${TINYSURF_JAVASCRIPT_SOURCES}
     frontends/headless/401login.c
     frontends/headless/bitmap.c
     frontends/headless/browser.c
@@ -467,34 +467,34 @@ if(TINYFOX_BUILD_HEADLESS)
     frontends/headless/output.c
     frontends/headless/plot.c
     frontends/headless/schedule.c)
-  target_sources(tinyfox-headless PRIVATE
-    ${TINYFOX_GEN}/tinyfox_gresource.c
-    ${TINYFOX_GEN}/messages_gresource.c)
-  add_dependencies(tinyfox-headless testament)
-  set_target_properties(tinyfox-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
-  target_include_directories(tinyfox-headless PRIVATE
+  target_sources(tinysurf-headless PRIVATE
+    ${TINYSURF_GEN}/tinysurf_gresource.c
+    ${TINYSURF_GEN}/messages_gresource.c)
+  add_dependencies(tinysurf-headless testament)
+  set_target_properties(tinysurf-headless PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+  target_include_directories(tinysurf-headless PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_SOURCE_DIR}/frontends
     ${CMAKE_CURRENT_SOURCE_DIR}/content/handlers
-    ${TINYFOX_GEN})
-  target_compile_definitions(tinyfox-headless PRIVATE
-    ${TINYFOX_CORE_DEFINES}
+    ${TINYSURF_GEN})
+  target_compile_definitions(tinysurf-headless PRIVATE
+    ${TINYSURF_CORE_DEFINES}
     nsheadless
     _XOPEN_SOURCE=700
     _POSIX_C_SOURCE=200809L
     _BSD_SOURCE
     _DEFAULT_SOURCE
-    "HEADLESS_RESPATH=\"${TINYFOX_GTK_RES_PATH}\"")
-  target_compile_options(tinyfox-headless PRIVATE ${TINYFOX_WARNING_FLAGS} -include ${TINYFOX_CONFIG_HEADER})
-  target_link_libraries(tinyfox-headless PRIVATE
-    ${TINYFOX_CORE_LIBRARIES}
-    $<$<BOOL:${TINYFOX_USE_QUICKJS}>:qjs>
+    "HEADLESS_RESPATH=\"${TINYSURF_GTK_RES_PATH}\"")
+  target_compile_options(tinysurf-headless PRIVATE ${TINYSURF_WARNING_FLAGS} -include ${TINYSURF_CONFIG_HEADER})
+  target_link_libraries(tinysurf-headless PRIVATE
+    ${TINYSURF_CORE_LIBRARIES}
+    $<$<BOOL:${TINYSURF_USE_QUICKJS}>:qjs>
     PkgConfig::GLIB)
 endif()
 
-set(TINYFOX_DATADIR ${CMAKE_INSTALL_DATADIR}/tinyfox)
-function(tinyfox_install_resolved destination)
+set(TINYSURF_DATADIR ${CMAKE_INSTALL_DATADIR}/tinysurf)
+function(tinysurf_install_resolved destination)
   foreach(path ${ARGN})
     get_filename_component(name ${path} NAME)
     get_filename_component(real_path ${path} REALPATH)
@@ -504,27 +504,27 @@ endfunction()
 
 set(GTK_RESOURCES
   languages SearchEngines ca-bundle.txt default.css adblock.css quirks.css
-  internal.css credits.html licence.html favicon.png tinyfox.png)
+  internal.css credits.html licence.html favicon.png tinysurf.png)
 list(TRANSFORM GTK_RESOURCES PREPEND ${GTK_RES_DIR}/)
 list(APPEND GTK_RESOURCES
   ${PROJECT_SOURCE_DIR}/img/default.ico
-  ${PROJECT_SOURCE_DIR}/img/tinyfox-16x16.png)
+  ${PROJECT_SOURCE_DIR}/img/tinysurf-16x16.png)
 file(GLOB GTK_UI_FILES ${GTK_RES_DIR}/gtk4/*.ui)
-tinyfox_install_resolved(${TINYFOX_DATADIR} ${GTK_RESOURCES} ${GTK_UI_FILES})
-install(FILES ${PROJECT_SOURCE_DIR}/img/tinyfox.png
-  DESTINATION ${TINYFOX_DATADIR} RENAME tinyfox-icon.png)
-install(FILES ${MESSAGES_DIR}/Messages DESTINATION ${TINYFOX_DATADIR})
+tinysurf_install_resolved(${TINYSURF_DATADIR} ${GTK_RESOURCES} ${GTK_UI_FILES})
+install(FILES ${PROJECT_SOURCE_DIR}/img/tinysurf.png
+  DESTINATION ${TINYSURF_DATADIR} RENAME tinysurf-icon.png)
+install(FILES ${MESSAGES_DIR}/Messages DESTINATION ${TINYSURF_DATADIR})
 
-file(GLOB GTK_ICONS ${TINYFOX_GEN}/resources/icons/*.png)
-tinyfox_install_resolved(${TINYFOX_DATADIR}/icons ${GTK_ICONS})
+file(GLOB GTK_ICONS ${TINYSURF_GEN}/resources/icons/*.png)
+tinysurf_install_resolved(${TINYSURF_DATADIR}/icons ${GTK_ICONS})
 file(GLOB GTK_THROBBER ${GTK_RES_DIR}/throbber/*.png)
-tinyfox_install_resolved(${TINYFOX_DATADIR}/throbber ${GTK_THROBBER})
-install(FILES ${PROJECT_SOURCE_DIR}/img/tinyfox-256x256.png
+tinysurf_install_resolved(${TINYSURF_DATADIR}/throbber ${GTK_THROBBER})
+install(FILES ${PROJECT_SOURCE_DIR}/img/tinysurf-256x256.png
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
-  RENAME tinyfox.png)
+  RENAME tinysurf.png)
 
-foreach(language ${TINYFOX_MESSAGES_LANGUAGES})
+foreach(language ${TINYSURF_MESSAGES_LANGUAGES})
   file(GLOB language_files ${GTK_RES_DIR}/${language}/*)
-  tinyfox_install_resolved(${TINYFOX_DATADIR}/${language} ${language_files})
-  install(FILES ${MESSAGES_DIR}/${language}/Messages DESTINATION ${TINYFOX_DATADIR}/${language})
+  tinysurf_install_resolved(${TINYSURF_DATADIR}/${language} ${language_files})
+  install(FILES ${MESSAGES_DIR}/${language}/Messages DESTINATION ${TINYSURF_DATADIR}/${language})
 endforeach()

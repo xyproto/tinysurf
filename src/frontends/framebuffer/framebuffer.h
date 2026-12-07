@@ -1,13 +1,13 @@
 /*
  * Copyright 2008 Vincent Sanders <vince@simtec.co.uk>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -21,8 +21,8 @@
  * framebuffer interface.
  */
 
-#ifndef TINYFOX_FB_FRAMEBUFFER_H
-#define TINYFOX_FB_FRAMEBUFFER_H
+#ifndef TINYSURF_FB_FRAMEBUFFER_H
+#define TINYSURF_FB_FRAMEBUFFER_H
 
 extern const struct plotter_table fb_plotters;
 

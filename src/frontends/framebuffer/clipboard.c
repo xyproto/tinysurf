@@ -1,13 +1,13 @@
 /*
  * Copyright 2012 Michael Drake <tlsa@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -26,8 +26,8 @@
 #include <stdlib.h>
 
 #include "utils/log.h"
-#include "tinyfox/browser_window.h"
-#include "tinyfox/clipboard.h"
+#include "tinysurf/browser_window.h"
+#include "tinysurf/clipboard.h"
 
 #include "framebuffer/gui.h"
 #include "framebuffer/clipboard.h"
@@ -53,7 +53,7 @@ static void gui_get_clipboard(char **buffer, size_t *length)
 
 	if (gui_clipboard.length > 0) {
 		assert(gui_clipboard.buffer != NULL);
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Pasting %zd bytes: \"%s\"\n",
 		      gui_clipboard.length,

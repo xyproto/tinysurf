@@ -2,13 +2,13 @@
  * Copyright 2007 Daniel Silverstone <dsilvers@digital-scurf.org>
  * Copyright 2007 Rob Kendrick <rjek@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -27,8 +27,8 @@
 
 static const char *core_user_agent_string = NULL;
 
-#ifndef TINYFOX_UA_FORMAT_STRING
-#define TINYFOX_UA_FORMAT_STRING                                               \
+#ifndef TINYSURF_UA_FORMAT_STRING
+#define TINYSURF_UA_FORMAT_STRING                                              \
 	"Mozilla/5.0 (%s; rv:140.0) Gecko/20100101 Firefox/%d.%d"
 #endif
 
@@ -42,17 +42,21 @@ static void user_agent_build_string(void)
 	char *ua_string;
 	int len;
 
-	len = snprintf(NULL, 0, TINYFOX_UA_FORMAT_STRING, sysname, 140, 0);
+	len = snprintf(NULL, 0, TINYSURF_UA_FORMAT_STRING, sysname, 140, 0);
 	ua_string = malloc(len + 1);
 	if (!ua_string) {
 		/** \todo this needs handling better */
 		return;
 	}
-	snprintf(ua_string, len + 1, TINYFOX_UA_FORMAT_STRING, sysname, 140, 0);
+	snprintf(
+		ua_string, len + 1, TINYSURF_UA_FORMAT_STRING, sysname, 140, 0);
 
 	core_user_agent_string = ua_string;
 
-	NSLOG(tinyfox, INFO, "Built user agent \"%s\"", core_user_agent_string);
+	NSLOG(tinysurf,
+	      INFO,
+	      "Built user agent \"%s\"",
+	      core_user_agent_string);
 }
 
 /* This is a function so that later we can override it trivially */

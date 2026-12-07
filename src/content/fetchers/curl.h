@@ -1,13 +1,13 @@
 /*
  * Copyright 2007 Daniel Silverstone <dsilvers@digital-scurf.org>
  *
- * This file is part of TinyFox.
+ * This file is part of TinySurf.
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -20,8 +20,8 @@
  * Fetching of data from a URL (Registration).
  */
 
-#ifndef TINYFOX_CONTENT_FETCHERS_FETCH_CURL_H
-#define TINYFOX_CONTENT_FETCHERS_FETCH_CURL_H
+#ifndef TINYSURF_CONTENT_FETCHERS_FETCH_CURL_H
+#define TINYSURF_CONTENT_FETCHERS_FETCH_CURL_H
 
 /**
  * Register curl scheme handler.

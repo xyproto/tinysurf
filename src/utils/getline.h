@@ -1,5 +1,5 @@
-#ifndef TINYFOX_UTILS_GETLINE_H
-#define TINYFOX_UTILS_GETLINE_H
+#ifndef TINYSURF_UTILS_GETLINE_H
+#define TINYSURF_UTILS_GETLINE_H
 
 #include <stdio.h>
 #include <sys/types.h>

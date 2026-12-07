@@ -1,13 +1,13 @@
 /*
  * Copyright 2011 Daniel Silverstone <dsilvers@digital-scurf.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -39,10 +39,10 @@
 #include "utils/filepath.h"
 #include "utils/nsoption.h"
 #include "utils/nsurl.h"
-#include "tinyfox/misc.h"
-#include "tinyfox/tinyfox.h"
-#include "tinyfox/url_db.h"
-#include "tinyfox/cookie_db.h"
+#include "tinysurf/misc.h"
+#include "tinysurf/tinysurf.h"
+#include "tinysurf/url_db.h"
+#include "tinysurf/cookie_db.h"
 #include "content/fetch.h"
 #include "content/backing_store.h"
 
@@ -69,14 +69,14 @@ char **respaths;
 static bool headless_done = false;
 
 static const char headless_usage[] =
-	"Usage: tinyfox-headless [OPTION]... [--duck QUERY...]\n"
+	"Usage: tinysurf-headless [OPTION]... [--duck QUERY...]\n"
 	"\n"
 	"Without --duck, commands such as \"WINDOW NEW <url>\" are read from\n"
 	"standard input and events are written to standard output.\n"
 	"\n"
 	"  --duck QUERY...   search DuckDuckGo and print the results as JSON;\n"
 	"                    exits with 2 if DuckDuckGo blocks the search\n"
-	"  --NAME=VALUE      set a TinyFox option, like --enable_javascript=0\n"
+	"  --NAME=VALUE      set a TinySurf option, like --enable_javascript=0\n"
 	"  -v                write the log to standard error\n"
 	"  --help            show this help and exit\n"
 	"  --version         show the version and exit\n";
@@ -92,7 +92,7 @@ static char *headless_args(int *argc, char **argv)
 			exit(EXIT_SUCCESS);
 		}
 		if (strcmp(argv[i], "--version") == 0) {
-			printf("TinyFox %s\n", tinyfox_version);
+			printf("TinySurf %s\n", tinysurf_version);
 			exit(EXIT_SUCCESS);
 		}
 		if (strcmp(argv[i], "--duck") != 0) {
@@ -114,7 +114,7 @@ static char *headless_args(int *argc, char **argv)
 		*argc = i;
 		argv[i] = NULL;
 		if (query[0] == '\0') {
-			fputs("tinyfox-headless: --duck needs a search query\n",
+			fputs("tinysurf-headless: --duck needs a search query\n",
 			      stderr);
 			exit(EXIT_FAILURE);
 		}
@@ -309,9 +309,9 @@ static void headless_options_handle_command(int argc, char **argv)
 static nserror set_defaults(struct nsoption_s *defaults)
 {
 	/* Set defaults for absent option strings */
-	nsoption_setnull_charp(cookie_file, strdup("~/.tinyfox/Cookies"));
-	nsoption_setnull_charp(cookie_jar, strdup("~/.tinyfox/Cookies"));
-	nsoption_setnull_charp(url_file, strdup("~/.tinyfox/URLs"));
+	nsoption_setnull_charp(cookie_file, strdup("~/.tinysurf/Cookies"));
+	nsoption_setnull_charp(cookie_jar, strdup("~/.tinysurf/Cookies"));
+	nsoption_setnull_charp(url_file, strdup("~/.tinysurf/URLs"));
 
 	return NSERROR_OK;
 }
@@ -375,20 +375,20 @@ static void headless_run(void)
 		/* setup timeout */
 		switch (schedtm) {
 		case -1:
-			NSLOG(tinyfox, INFO, "Iterate blocking");
+			NSLOG(tinysurf, INFO, "Iterate blocking");
 			moutf(MOUT_GENERIC, "POLL BLOCKING");
 			timeout = NULL;
 			break;
 
 		case 0:
-			NSLOG(tinyfox, INFO, "Iterate immediate");
+			NSLOG(tinysurf, INFO, "Iterate immediate");
 			tv.tv_sec = 0;
 			tv.tv_usec = 0;
 			timeout = &tv;
 			break;
 
 		default:
-			NSLOG(tinyfox, INFO, "Iterate non-blocking");
+			NSLOG(tinysurf, INFO, "Iterate non-blocking");
 			tv.tv_sec = schedtm / 1000; /* miliseconds to seconds */
 			tv.tv_usec = (schedtm % 1000) *
 				     1000; /* remainder to microseconds */
@@ -412,7 +412,7 @@ static void headless_run(void)
 						   NULL)) {
 					DWORD error = GetLastError();
 					if (error != ERROR_BROKEN_PIPE) {
-						NSLOG(tinyfox,
+						NSLOG(tinysurf,
 						      CRITICAL,
 						      "Unable to inspect stdin: %lu",
 						      (unsigned long)error);
@@ -426,7 +426,7 @@ static void headless_run(void)
 			} else {
 				DWORD status = WaitForSingleObject(input, 0);
 				if (status == WAIT_FAILED) {
-					NSLOG(tinyfox,
+					NSLOG(tinysurf,
 					      CRITICAL,
 					      "Unable to wait for stdin: %lu",
 					      (unsigned long)GetLastError());
@@ -460,12 +460,12 @@ static void headless_run(void)
 				timeout);
 		if (rdy_fd < 0) {
 #ifdef _WIN32
-			NSLOG(tinyfox,
+			NSLOG(tinysurf,
 			      CRITICAL,
 			      "Unable to select: %d",
 			      WSAGetLastError());
 #else
-			NSLOG(tinyfox,
+			NSLOG(tinysurf,
 			      CRITICAL,
 			      "Unable to select: %s",
 			      strerror(errno));
@@ -545,7 +545,7 @@ int main(int argc, char **argv)
 	char buf[PATH_MAX];
 	char *query;
 	nserror ret;
-	struct tinyfox_table headless_table = {
+	struct tinysurf_table headless_table = {
 		.misc = &headless_misc_table,
 		.window = headless_window_table,
 		.download = headless_download_table,
@@ -567,9 +567,9 @@ int main(int argc, char **argv)
 	query = headless_args(&argc, argv);
 	headless_quiet = query != NULL;
 
-	ret = tinyfox_register(&headless_table);
+	ret = tinysurf_register(&headless_table);
 	if (ret != NSERROR_OK) {
-		die("TinyFox operation table failed registration");
+		die("TinySurf operation table failed registration");
 	}
 
 	/* Unbuffer stdin/out/err */
@@ -579,7 +579,7 @@ int main(int argc, char **argv)
 
 	/* Prep the search paths */
 	respaths = nsheadless_init_resource(
-		"${HOME}/.tinyfox/:${TINYFOXRES}:" HEADLESS_RESPATH
+		"${HOME}/.tinysurf/:${TINYSURFRES}:" HEADLESS_RESPATH
 		":./frontends/headless/res");
 
 	/* initialise logging. Not fatal if it fails but not much we can do
@@ -601,7 +601,7 @@ int main(int argc, char **argv)
 	if (messages_file != NULL) {
 		ret = messages_add_from_file(messages_file);
 		if (ret != NSERROR_OK) {
-			NSLOG(tinyfox,
+			NSLOG(tinysurf,
 			      WARNING,
 			      "Unable to load messages from %s; using embedded messages",
 			      messages_file);
@@ -624,9 +624,9 @@ int main(int argc, char **argv)
 	}
 
 	/* common initialisation */
-	ret = tinyfox_init(NULL);
+	ret = tinysurf_init(NULL);
 	if (ret != NSERROR_OK) {
-		die("TinyFox failed to initialise");
+		die("TinySurf failed to initialise");
 	}
 
 	filepath_sfinddef(respaths, buf, "mime.types", "/etc/");
@@ -677,7 +677,7 @@ int main(int argc, char **argv)
 	moutf(MOUT_GENERIC, "CLOSING_DOWN");
 	headless_kill_browser_windows();
 
-	tinyfox_exit();
+	tinysurf_exit();
 	moutf(MOUT_GENERIC, "FINISHED");
 
 	/* finalise options */

@@ -1,13 +1,13 @@
 /*
  * Copyright 2008 Vincent Sanders <vince@simtec.co.uk>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -16,8 +16,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef TINYFOX_FB_FONT_H
-#define TINYFOX_FB_FONT_H
+#ifndef TINYSURF_FB_FONT_H
+#define TINYSURF_FB_FONT_H
 
 extern struct gui_layout_table *framebuffer_layout_table;
 extern struct gui_utf8_table *framebuffer_utf8_table;
@@ -72,4 +72,4 @@ nserror fb_font_width(const struct plot_font_style *fstyle,
 #include "framebuffer/font_internal.h"
 #endif
 
-#endif /* TINYFOX_FB_FONT_H */
+#endif /* TINYSURF_FB_FONT_H */

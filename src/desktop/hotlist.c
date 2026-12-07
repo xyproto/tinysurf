@@ -2,13 +2,13 @@
  * Copyright 2012 John-Mark Bell <jmb@netsurf-browser.org>
  * Copyright 2013 Michael Drake <tlsa@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -34,11 +34,11 @@
 #include "utils/nsurl.h"
 #include "content/urldb.h"
 
-#include "tinyfox/misc.h"
+#include "tinysurf/misc.h"
 #include "desktop/gui_internal.h"
 #include "desktop/hotlist.h"
 #include "desktop/treeview.h"
-#include "tinyfox/browser_window.h"
+#include "tinysurf/browser_window.h"
 
 #define N_DAYS 28
 #define N_SEC_PER_DAY (60 * 60 * 24)
@@ -138,7 +138,7 @@ static nserror hotlist_save(const char *path)
 	/* Replace any old hotlist file with the one we just saved */
 	if (rename(temp_path, path) != 0) {
 		res = NSERROR_SAVE_FAILED;
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Error renaming hotlist: %s.",
 		      strerror(errno));
@@ -672,20 +672,20 @@ static nserror hotlist_load_entry(dom_node *li, hotlist_load_ctx *ctx)
 	/* The li must contain an "a" element */
 	a = libdom_find_first_element(li, corestring_lwc_a);
 	if (a == NULL) {
-		NSLOG(tinyfox, INFO, "Missing <a> in <li>");
+		NSLOG(tinysurf, INFO, "Missing <a> in <li>");
 		return NSERROR_INVALID;
 	}
 
 	derror = dom_node_get_text_content(a, &title1);
 	if (derror != DOM_NO_ERR) {
-		NSLOG(tinyfox, INFO, "No title");
+		NSLOG(tinysurf, INFO, "No title");
 		dom_node_unref(a);
 		return NSERROR_INVALID;
 	}
 
 	derror = dom_element_get_attribute(a, corestring_dom_href, &url1);
 	if (derror != DOM_NO_ERR || url1 == NULL) {
-		NSLOG(tinyfox, INFO, "No URL");
+		NSLOG(tinysurf, INFO, "No URL");
 		dom_string_unref(title1);
 		dom_node_unref(a);
 		return NSERROR_INVALID;
@@ -703,7 +703,7 @@ static nserror hotlist_load_entry(dom_node *li, hotlist_load_ctx *ctx)
 	dom_string_unref(url1);
 
 	if (err != NSERROR_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Failed normalising '%s'",
 		      dom_string_data(url1));
@@ -734,7 +734,7 @@ static nserror hotlist_load_entry(dom_node *li, hotlist_load_ctx *ctx)
 
 /*
  * Callback for libdom_iterate_child_elements, which despite the namespace is
- * a TinyFox function.
+ * a TinySurf function.
  *
  * \param node		Node that is a child of the directory UL node
  * \param ctx		Our hotlist loading context.
@@ -787,7 +787,9 @@ nserror hotlist_load_directory_cb(dom_node *node, void *ctx)
 
 		error = dom_node_get_text_content(node, &title);
 		if (error != DOM_NO_ERR || title == NULL) {
-			NSLOG(tinyfox, INFO, "Empty <h4> or memory exhausted.");
+			NSLOG(tinysurf,
+			      INFO,
+			      "Empty <h4> or memory exhausted.");
 			dom_string_unref(name);
 			return NSERROR_DOM;
 		}
@@ -887,7 +889,7 @@ static nserror hotlist_load(const char *path, bool *loaded)
 
 	/* Handle no path */
 	if (path == NULL) {
-		NSLOG(tinyfox, INFO, "No hotlist file path provided.");
+		NSLOG(tinysurf, INFO, "No hotlist file path provided.");
 		return NSERROR_OK;
 	}
 
@@ -913,7 +915,7 @@ static nserror hotlist_load(const char *path, bool *loaded)
 					 corestring_lwc_html);
 	if (html == NULL) {
 		dom_node_unref(document);
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      WARNING,
 		      "%s (<html> not found)",
 		      messages_get("TreeLoadError"));
@@ -925,7 +927,7 @@ static nserror hotlist_load(const char *path, bool *loaded)
 	if (body == NULL) {
 		dom_node_unref(html);
 		dom_node_unref(document);
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      WARNING,
 		      "%s (<html>...<body> not found)",
 		      messages_get("TreeLoadError"));
@@ -938,7 +940,7 @@ static nserror hotlist_load(const char *path, bool *loaded)
 		dom_node_unref(body);
 		dom_node_unref(html);
 		dom_node_unref(document);
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      WARNING,
 		      "%s (<html>...<body>...<ul> not found.)",
 		      messages_get("TreeLoadError"));
@@ -965,7 +967,7 @@ static nserror hotlist_load(const char *path, bool *loaded)
 	dom_node_unref(document);
 
 	if (err != NSERROR_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      WARNING,
 		      "%s (Failed building tree.)",
 		      messages_get("TreeLoadError"));
@@ -995,16 +997,16 @@ static nserror hotlist_generate(void)
 		const char *url;
 		const char *msg_key;
 	} default_entries[] = {
-		{"https://github.com/xyproto/tinyfox", "HotlistHomepage"},
-		{"https://github.com/xyproto/tinyfox/releases",
+		{"https://github.com/xyproto/tinysurf", "HotlistHomepage"},
+		{"https://github.com/xyproto/tinysurf/releases",
 		 "HotlistDownloads"},
-		{"https://github.com/xyproto/tinyfox", "HotlistDocumentation"},
-		{"https://github.com/xyproto/tinyfox", "HotlistContact"}};
+		{"https://github.com/xyproto/tinysurf", "HotlistDocumentation"},
+		{"https://github.com/xyproto/tinysurf", "HotlistContact"}};
 	const int n_entries = sizeof(default_entries) /
 			      sizeof(default_entries[0]);
 
-	/* First make "TinyFox" folder for defualt entries */
-	title = "TinyFox";
+	/* First make "TinySurf" folder for defualt entries */
+	title = "TinySurf";
 	err = hotlist_add_folder_internal(
 		title, NULL, TREE_REL_FIRST_CHILD, &f, false);
 	if (err != NSERROR_OK) {
@@ -1127,7 +1129,7 @@ nserror hotlist_export(const char *path, const char *title)
 		return NSERROR_SAVE_FAILED;
 
 	if (title == NULL)
-		title = "TinyFox hotlist";
+		title = "TinySurf hotlist";
 
 	/* The Acorn Browse Hotlist format, which we mimic[*], is invalid HTML
 	 * claming to be valid.
@@ -1337,7 +1339,7 @@ nserror hotlist_init(const char *load_path, const char *save_path)
 		return err;
 	}
 
-	NSLOG(tinyfox, INFO, "Loading hotlist");
+	NSLOG(tinysurf, INFO, "Loading hotlist");
 
 	hl_ctx.tree = NULL;
 	hl_ctx.built = false;
@@ -1386,7 +1388,7 @@ nserror hotlist_init(const char *load_path, const char *save_path)
 	 * the treeview is built. */
 	hl_ctx.built = true;
 
-	NSLOG(tinyfox, INFO, "Loaded hotlist");
+	NSLOG(tinysurf, INFO, "Loaded hotlist");
 
 	return NSERROR_OK;
 }
@@ -1431,7 +1433,7 @@ nserror hotlist_fini(void)
 	int i;
 	nserror err;
 
-	NSLOG(tinyfox, INFO, "Finalising hotlist");
+	NSLOG(tinysurf, INFO, "Finalising hotlist");
 
 	/* Remove any existing scheduled save callback */
 	guit->misc->schedule(-1, hotlist_schedule_save_cb, NULL);
@@ -1440,7 +1442,7 @@ nserror hotlist_fini(void)
 	/* Save the hotlist */
 	err = hotlist_save(hl_ctx.save_path);
 	if (err != NSERROR_OK) {
-		NSLOG(tinyfox, INFO, "Problem saving the hotlist.");
+		NSLOG(tinysurf, INFO, "Problem saving the hotlist.");
 	}
 
 	free(hl_ctx.save_path);
@@ -1448,7 +1450,7 @@ nserror hotlist_fini(void)
 	/* Destroy the hotlist treeview */
 	err = treeview_destroy(hl_ctx.tree);
 	if (err != NSERROR_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Problem destroying the hotlist treeview.");
 	}
@@ -1463,7 +1465,7 @@ nserror hotlist_fini(void)
 		return err;
 	}
 
-	NSLOG(tinyfox, INFO, "Finalised hotlist");
+	NSLOG(tinysurf, INFO, "Finalised hotlist");
 
 	return err;
 }

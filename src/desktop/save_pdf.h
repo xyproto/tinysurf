@@ -1,13 +1,13 @@
 /*
  * Copyright 2008 Adam Blokus <adamblokus@gmail.com>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -20,8 +20,8 @@
 	PDF Plotting
 */
 
-#ifndef TINYFOX_PDF_PLOTTERS_H
-#define TINYFOX_PDF_PLOTTERS_H
+#ifndef TINYSURF_PDF_PLOTTERS_H
+#define TINYSURF_PDF_PLOTTERS_H
 
 #include "desktop/print.h"
 
@@ -38,4 +38,4 @@ void pdf_end(void);
 
 nserror save_pdf(const char *path);
 
-#endif /*TINYFOX_PDF_PLOTTERS_H*/
+#endif /*TINYSURF_PDF_PLOTTERS_H*/

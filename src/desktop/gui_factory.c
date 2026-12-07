@@ -1,13 +1,13 @@
 /*
  * Copyright 2014 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -26,28 +26,28 @@
 #include "utils/errors.h"
 #include "utils/file.h"
 #include "utils/inet.h"
-#include "tinyfox/bitmap.h"
+#include "tinysurf/bitmap.h"
 #include "content/hlcache.h"
 #include "content/backing_store.h"
 
 #include "desktop/save_pdf.h"
 #include "desktop/download.h"
 #include "desktop/searchweb.h"
-#include "tinyfox/download.h"
-#include "tinyfox/fetch.h"
-#include "tinyfox/misc.h"
-#include "tinyfox/window.h"
-#include "tinyfox/core_window.h"
-#include "tinyfox/search.h"
-#include "tinyfox/clipboard.h"
-#include "tinyfox/utf8.h"
-#include "tinyfox/layout.h"
-#include "tinyfox/tinyfox.h"
+#include "tinysurf/download.h"
+#include "tinysurf/fetch.h"
+#include "tinysurf/misc.h"
+#include "tinysurf/window.h"
+#include "tinysurf/core_window.h"
+#include "tinysurf/search.h"
+#include "tinysurf/clipboard.h"
+#include "tinysurf/utf8.h"
+#include "tinysurf/layout.h"
+#include "tinysurf/tinysurf.h"
 
 /**
  * The global interface table.
  */
-struct tinyfox_table *guit = NULL;
+struct tinysurf_table *guit = NULL;
 
 
 static void
@@ -798,8 +798,8 @@ static nserror verify_misc_register(struct gui_misc_table *gmt)
 }
 
 
-/* exported interface documented in tinyfox/tinyfox.h */
-nserror tinyfox_register(struct tinyfox_table *gt)
+/* exported interface documented in tinysurf/tinysurf.h */
+nserror tinysurf_register(struct tinysurf_table *gt)
 {
 	nserror err;
 

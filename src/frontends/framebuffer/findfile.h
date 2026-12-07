@@ -1,13 +1,13 @@
 /*
  * Copyright 2008 Daniel Silverstone <dsilvers@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -16,8 +16,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef TINYFOX_FB_FINDFILE_H
-#define TINYFOX_FB_FINDFILE_H
+#ifndef TINYSURF_FB_FINDFILE_H
+#define TINYSURF_FB_FINDFILE_H
 
 extern char **respaths;
 
@@ -29,4 +29,4 @@ extern char **respaths;
  */
 char **fb_init_resource_path(const char *resource_path);
 
-#endif /* TINYFOX_FB_FINDFILE_H */
+#endif /* TINYSURF_FB_FINDFILE_H */

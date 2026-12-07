@@ -2,12 +2,12 @@
 # may work in other shells it is not meant to, and any misbehaviour is not
 # considered a bug in that case.
 #
-# TinyFox Library, tool and browser development support script
+# TinySurf Library, tool and browser development support script
 #
 # Copyright 2013-2024 Vincent Sanders <vince@netsurf-browser.org>
 # Released under the MIT Licence
 #
-# This script allows TinyFox and its libraries to be built without
+# This script allows TinySurf and its libraries to be built without
 #   requiring installation into a system.
 #
 # Usage: source env.sh
@@ -252,7 +252,7 @@ if [ "x${HOST}" = "x" ]; then
     fi
 else
     # attempt to find host tools with the specificed ABI
-    HOST_CC_LIST="/opt/tinyfox/${HOST}/cross/bin/${HOST}-cc /opt/tinyfox/${HOST}/cross/bin/${HOST}-gcc ${HOST}-cc ${HOST}-gcc"
+    HOST_CC_LIST="/opt/tinysurf/${HOST}/cross/bin/${HOST}-cc /opt/tinysurf/${HOST}/cross/bin/${HOST}-gcc ${HOST}-cc ${HOST}-gcc"
     for HOST_CC_V in $(echo ${HOST_CC_LIST});do
         HOST_CC=$(command -v ${HOST_CC_V})
         if [ $? -eq 0 ];then
@@ -279,7 +279,7 @@ fi
 
 # set up a default target workspace
 if [ "x${TARGET_WORKSPACE}" = "x" ]; then
-    TARGET_WORKSPACE=${HOME}/dev-tinyfox/workspace
+    TARGET_WORKSPACE=${HOME}/dev-tinysurf/workspace
 fi
 
 # set up default parallelism
@@ -293,14 +293,14 @@ fi
 # Setup GTK major version if required (either 2 or 3 currently)
 case "${TARGET_TOOLKIT}" in
     gtk2)
-	TINYFOX_GTK_MAJOR=2
+	TINYSURF_GTK_MAJOR=2
 	;;
     gtk3)
-	TINYFOX_GTK_MAJOR=3
+	TINYSURF_GTK_MAJOR=3
 	;;
     *)
-	if [ "x${TINYFOX_GTK_MAJOR}" = "x" ]; then
-	    TINYFOX_GTK_MAJOR=2
+	if [ "x${TINYSURF_GTK_MAJOR}" = "x" ]; then
+	    TINYSURF_GTK_MAJOR=2
 	fi
 	;;
 esac
@@ -316,12 +316,12 @@ export BUILD_PREFIX=${TARGET_WORKSPACE}/inst-${BUILD}
 export PKG_CONFIG_PATH=${PREFIX}/lib/pkgconfig:${PKG_CONFIG_PATH}::
 export LD_LIBRARY_PATH=${LD_LIBRARY_PATH}:${PREFIX}/lib
 export PATH=${PATH}:${BUILD_PREFIX}/bin
-export TINYFOX_GTK_MAJOR
+export TINYSURF_GTK_MAJOR
 
 # make tool
 MAKE=make
 
-# TinyFox GIT repositories
+# TinySurf GIT repositories
 NS_GIT="${REPO_BASE_URI:-git://git.netsurf-browser.org}"
 
 # Buildsystem: everything depends on this
@@ -330,7 +330,7 @@ NS_BUILDSYSTEM="buildsystem"
 NS_TOOLS=""
 NS_FRONTEND_LIBS=""
 
-BUILD_TARGET="${TARGET:-tinyfox}"
+BUILD_TARGET="${TARGET:-tinysurf}"
 
 case "$BUILD_TARGET" in
     libhubbub)
@@ -349,7 +349,7 @@ case "$BUILD_TARGET" in
         NS_INTERNAL_LIBS="libwapcaplet libparserutils libhubbub libdom"
         ;;
 
-    tinyfox)
+    tinysurf)
         # internal libraries all frontends require (order is important)
         NS_INTERNAL_LIBS="libwapcaplet libparserutils libhubbub libdom libcss libnsgif libnsbmp libnsutils libnspsl libnslog"
 

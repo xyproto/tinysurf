@@ -1,13 +1,13 @@
 /*
  * Copyright 2006 John M Bell <jmb202@ecs.soton.ac.uk>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -21,13 +21,13 @@
  * Unified URL information database internal interface.
  */
 
-#ifndef TINYFOX_CONTENT_URLDB_H
-#define TINYFOX_CONTENT_URLDB_H
+#ifndef TINYSURF_CONTENT_URLDB_H
+#define TINYSURF_CONTENT_URLDB_H
 
 #include <libwapcaplet/libwapcaplet.h>
 
-#include "tinyfox/url_db.h"
-#include "tinyfox/cookie_db.h"
+#include "tinysurf/url_db.h"
+#include "tinysurf/cookie_db.h"
 
 /**
  * Destroy urldb

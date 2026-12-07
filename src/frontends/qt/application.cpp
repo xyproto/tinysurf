@@ -1,13 +1,13 @@
 /*
  * Copyright 2024 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -18,7 +18,7 @@
 
 /**
  * \file
- * Implementation of tinyfox application for qt frontend.
+ * Implementation of tinysurf application for qt frontend.
  */
 
 #include <QSettings>
@@ -38,12 +38,12 @@ extern "C" {
 #include "utils/messages.h"
 #include "utils/filepath.h"
 
-#include "tinyfox/bitmap.h"
-#include "tinyfox/tinyfox.h"
-#include "tinyfox/content.h"
-#include "tinyfox/browser_window.h"
-#include "tinyfox/cookie_db.h"
-#include "tinyfox/url_db.h"
+#include "tinysurf/bitmap.h"
+#include "tinysurf/tinysurf.h"
+#include "tinysurf/content.h"
+#include "tinysurf/browser_window.h"
+#include "tinysurf/cookie_db.h"
+#include "tinysurf/url_db.h"
 
 #include "desktop/hotlist.h"
 #include "desktop/searchweb.h"
@@ -249,7 +249,7 @@ nserror NS_Application::set_option_defaults(struct nsoption_s *defaults)
 		strdup(config_dir.absoluteFilePath("Hotlist").toUtf8()));
 
 	if (nsoption_charp(hotlist_path) == NULL) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      ERROR,
 		      "Failed initialising bookmarks resource path");
 		return NSERROR_BAD_PARAMETER;
@@ -267,7 +267,7 @@ nserror NS_Application::set_option_defaults(struct nsoption_s *defaults)
 	char *alang;
 	alang = accept_language_from_qlocale(loc);
 	if (alang != NULL) {
-		NSLOG(tinyfox, DEBUG, "accept_language \"%s\"", alang);
+		NSLOG(tinysurf, DEBUG, "accept_language \"%s\"", alang);
 		nsoption_set_charp(accept_language, alang);
 	}
 
@@ -393,7 +393,7 @@ void NS_Application::nsOptionUpdate()
 
 NS_Application::NS_Application(int &argc,
 			       char **argv,
-			       struct tinyfox_table *nsqt_table)
+			       struct tinysurf_table *nsqt_table)
 	: QApplication(argc, argv), m_settings_window(nullptr),
 	  m_bookmarks_window(nullptr), m_local_history_window(nullptr),
 	  m_global_history_window(nullptr), m_cookies_window(nullptr)
@@ -403,16 +403,16 @@ NS_Application::NS_Application(int &argc,
 	nsqtapp = this;
 
 	/* register operation tables */
-	res = tinyfox_register(nsqt_table);
+	res = tinysurf_register(nsqt_table);
 	if (res != NSERROR_OK) {
 		throw NS_Exception(
-			"TinyFox operation table failed registration", res);
+			"TinySurf operation table failed registration", res);
 	}
 
 	/* organization setup for settings */
-	setOrganizationName("TinyFox");
+	setOrganizationName("TinySurf");
 	setOrganizationDomain("netsurf-browser.org");
-	setApplicationName("TinyFox");
+	setApplicationName("TinySurf");
 
 	// set up scheduler timer
 	m_schedule_timer = new QTimer(this);
@@ -424,7 +424,7 @@ NS_Application::NS_Application(int &argc,
 
 	/* Prep the resource search paths */
 	res = nsqt_init_resource_path(
-		"${HOME}/.tinyfox/:${TINYFOXRES}:" QT_RESPATH);
+		"${HOME}/.tinysurf/:${TINYSURFRES}:" QT_RESPATH);
 	if (res != NSERROR_OK) {
 		throw NS_Exception("Resources failed to initialise", res);
 	}
@@ -465,17 +465,17 @@ NS_Application::NS_Application(int &argc,
 	char *addr = NULL;
 	nsurl *url = NULL;
 
-	/* tinyfox initialisation */
-	res = tinyfox_init(NULL);
+	/* tinysurf initialisation */
+	res = tinysurf_init(NULL);
 	if (res != NSERROR_OK) {
-		throw NS_Exception("TinyFox core initialisation failed", res);
+		throw NS_Exception("TinySurf core initialisation failed", res);
 	}
 
 	/* Web search engine sources */
 	char *resource_filename = filepath_find(respaths, "SearchEngines");
 	search_web_init(resource_filename);
 	if (resource_filename != NULL) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Using '%s' as Search Engines file",
 		      resource_filename);
@@ -549,14 +549,14 @@ NS_Application::~NS_Application()
 
 	res = hotlist_fini();
 	if (res != NSERROR_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Error finalising hotlist: %s",
 		      messages_get_errorcode(res));
 	}
 
 	/* common finalisation */
-	tinyfox_exit();
+	tinysurf_exit();
 
 	/* finalise options */
 	nsoption_finalise(nsoptions, nsoptions_default);
@@ -719,7 +719,7 @@ nserror NS_Application::create_browser_widget(nsurl *url,
 		if (nsoption_charp(homepage_url) != NULL) {
 			addr = nsoption_charp(homepage_url);
 		} else {
-			addr = TINYFOX_HOMEPAGE;
+			addr = TINYSURF_HOMEPAGE;
 		}
 		res = nsurl_create(addr, &url);
 		if (res == NSERROR_OK) {

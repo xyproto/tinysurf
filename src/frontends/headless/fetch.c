@@ -1,13 +1,13 @@
 /*
  * Copyright 2014 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -27,7 +27,7 @@
 #include "utils/file.h"
 #include "utils/nsurl.h"
 #include "utils/filepath.h"
-#include "tinyfox/fetch.h"
+#include "tinysurf/fetch.h"
 
 #include "headless/filetype.h"
 #include "headless/fetch.h"
@@ -44,7 +44,7 @@ headless_resource_data(const char *path, const uint8_t **data, size_t *data_len)
 	char *name;
 
 	for (size_t i = 0; languages[i] != NULL && bytes == NULL; i++) {
-		name = g_strdup_printf("/org/tinyfox/%s/%s",
+		name = g_strdup_printf("/org/tinysurf/%s/%s",
 				       languages[i],
 				       path);
 		bytes = g_resources_lookup_data(name,
@@ -53,7 +53,7 @@ headless_resource_data(const char *path, const uint8_t **data, size_t *data_len)
 		g_free(name);
 	}
 	if (bytes == NULL) {
-		name = g_strdup_printf("/org/tinyfox/%s", path);
+		name = g_strdup_printf("/org/tinysurf/%s", path);
 		bytes = g_resources_lookup_data(name,
 						G_RESOURCE_LOOKUP_FLAGS_NONE,
 						NULL);
@@ -97,7 +97,7 @@ static nsurl *gui_get_resource_url(const char *path)
 	char buf[PATH_MAX];
 	nsurl *url = NULL;
 
-	tinyfox_path_to_nsurl(filepath_sfind(respaths, buf, path), &url);
+	tinysurf_path_to_nsurl(filepath_sfind(respaths, buf, path), &url);
 
 	return url;
 }

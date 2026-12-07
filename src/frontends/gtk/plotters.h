@@ -1,13 +1,13 @@
 /*
  * Copyright 2005 James Bursa <bursa@users.sourceforge.net>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -21,8 +21,8 @@
  * Target independent plotting GTK+ interface.
  */
 
-#ifndef TINYFOX_GTK_PLOTTERS_H
-#define TINYFOX_GTK_PLOTTERS_H 1
+#ifndef TINYSURF_GTK_PLOTTERS_H
+#define TINYSURF_GTK_PLOTTERS_H 1
 
 #include <gtk/gtk.h>
 
@@ -36,4 +36,4 @@ extern cairo_t *current_cr;
 void nsgtk_set_colour(colour c);
 void nsgtk_plot_caret(int x, int y, int h);
 
-#endif /* TINYFOX_GTK_PLOTTERS_H */
+#endif /* TINYSURF_GTK_PLOTTERS_H */

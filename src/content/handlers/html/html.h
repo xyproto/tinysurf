@@ -1,13 +1,13 @@
 /*
  * Copyright 2004 James Bursa <bursa@users.sourceforge.net>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -23,15 +23,15 @@
  * These functions should in general be called via the content interface.
  */
 
-#ifndef TINYFOX_HTML_HTML_H
-#define TINYFOX_HTML_HTML_H
+#ifndef TINYSURF_HTML_HTML_H
+#define TINYSURF_HTML_HTML_H
 
 #include <stdbool.h>
 
-#include "tinyfox/types.h"
-#include "tinyfox/content_type.h"
-#include "tinyfox/browser_window.h"
-#include "tinyfox/mouse.h"
+#include "tinysurf/types.h"
+#include "tinysurf/content_type.h"
+#include "tinysurf/browser_window.h"
+#include "tinysurf/mouse.h"
 #include "desktop/frame_types.h"
 
 struct fetch_multipart_data;

@@ -1,13 +1,13 @@
 /*
  * Copyright 2014 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -29,7 +29,7 @@
 #include "utils/log.h"
 #include "utils/filepath.h"
 #include "utils/file.h"
-#include "tinyfox/fetch.h"
+#include "tinysurf/fetch.h"
 
 #include "framebuffer/findfile.h"
 #include "framebuffer/fetch.h"
@@ -54,7 +54,7 @@ static nsurl *get_resource_url(const char *path)
 	if (strcmp(path, "favicon.ico") == 0)
 		path = "favicon.png";
 
-	tinyfox_path_to_nsurl(filepath_sfind(respaths, buf, path), &url);
+	tinysurf_path_to_nsurl(filepath_sfind(respaths, buf, path), &url);
 
 	return url;
 }
@@ -65,7 +65,7 @@ static nsurl *get_resource_url(const char *path)
 static const char *fetch_filetype(const char *unix_path)
 {
 	int l;
-	NSLOG(tinyfox, INFO, "unix path %s", unix_path);
+	NSLOG(tinysurf, INFO, "unix path %s", unix_path);
 	l = strlen(unix_path);
 	if (2 < l && strcasecmp(unix_path + l - 3, "css") == 0)
 		return "text/css";

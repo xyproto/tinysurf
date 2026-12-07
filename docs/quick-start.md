@@ -1,7 +1,7 @@
-Quick Build Steps for TinyFox
+Quick Build Steps for TinySurf
 ==============================
 
-TinyFox builds on Linux (x86_64, i686, x32 and aarch64) with CMake. All
+TinySurf builds on Linux (x86_64, i686, x32 and aarch64) with CMake. All
   NetSurf project libraries are included in `src/libs`.
 
 
@@ -15,12 +15,12 @@ On Arch Linux:
 Install `check` as well to build the unit tests.
 
 
-Build and run TinyFox
+Build and run TinySurf
 ----------------------
 
       $ cmake -B build
       $ cmake --build build
-      $ ./build/tinyfox
+      $ ./build/tinysurf
 
 Run the unit tests with:
 
@@ -36,7 +36,7 @@ Build options
 
 Options are set when configuring, for example:
 
-      $ cmake -B build -DTINYFOX_USE_JPEGXL=ON -DTINYFOX_USE_QUICKJS=OFF
+      $ cmake -B build -DTINYSURF_USE_JPEGXL=ON -DTINYSURF_USE_QUICKJS=OFF
 
 Run `cmake -LH build` to list them all.
 
@@ -46,7 +46,7 @@ Cross compiling
 
 Pass a CMake toolchain file for the target. The tools that run during the
   build are compiled for the build machine, using the compiler given in
-  `TINYFOX_HOST_C_COMPILER` (or the default `cc`):
+  `TINYSURF_HOST_C_COMPILER` (or the default `cc`):
 
       $ cmake -B build-aarch64 -DCMAKE_TOOLCHAIN_FILE=aarch64.cmake
       $ cmake --build build-aarch64

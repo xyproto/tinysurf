@@ -4,13 +4,13 @@
  * Copyright 2005 John M Bell <jmb202@ecs.soton.ac.uk>
  * Copyright 2004 Kevin Bagust <kevin.bagust@ntlworld.com>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -162,7 +162,7 @@ static bool box_normalise_table_row(struct box *row,
 	ctx.root_style = root->style;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "row %p", row);
+	NSLOG(tinysurf, INFO, "row %p", row);
 #endif
 
 	for (child = row->children; child != NULL; child = next_child) {
@@ -286,7 +286,7 @@ static bool box_normalise_table_row(struct box *row,
 	col_info->num_rows++;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "row %p done", row);
+	NSLOG(tinysurf, INFO, "row %p done", row);
 #endif
 
 	return true;
@@ -311,7 +311,7 @@ static bool box_normalise_table_row_group(struct box *row_group,
 	ctx.root_style = root->style;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "row_group %p", row_group);
+	NSLOG(tinysurf, INFO, "row_group %p", row_group);
 #endif
 
 	for (child = row_group->children; child != NULL; child = next_child) {
@@ -415,7 +415,7 @@ static bool box_normalise_table_row_group(struct box *row_group,
 
 	if (row_group->children == NULL) {
 #ifdef BOX_NORMALISE_DEBUG
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "row_group->children == 0, inserting implied row");
 #endif
@@ -460,7 +460,7 @@ static bool box_normalise_table_row_group(struct box *row_group,
 	row_group->rows = group_row_count;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "row_group %p done", row_group);
+	NSLOG(tinysurf, INFO, "row_group %p done", row_group);
 #endif
 
 	return true;
@@ -656,7 +656,7 @@ box_normalise_table(struct box *table, const struct box *root, html_content *c)
 	ctx.root_style = root->style;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "table %p", table);
+	NSLOG(tinysurf, INFO, "table %p", table);
 #endif
 
 	col_info.num_columns = 1;
@@ -782,7 +782,7 @@ box_normalise_table(struct box *table, const struct box *root, html_content *c)
 		struct box *row;
 
 #ifdef BOX_NORMALISE_DEBUG
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "table->children == 0, creating implied row");
 #endif
@@ -860,7 +860,7 @@ box_normalise_table(struct box *table, const struct box *root, html_content *c)
 	free(col_info.spans);
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "table %p done", table);
+	NSLOG(tinysurf, INFO, "table %p done", table);
 #endif
 
 	return true;
@@ -882,7 +882,7 @@ static bool box_normalise_flex(struct box *flex_container,
 	ctx.root_style = root->style;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox,
+	NSLOG(tinysurf,
 	      INFO,
 	      "flex_container %p, flex_container->type %u",
 	      flex_container,
@@ -895,7 +895,7 @@ static bool box_normalise_flex(struct box *flex_container,
 	for (child = flex_container->children; child != NULL;
 	     child = next_child) {
 #ifdef BOX_NORMALISE_DEBUG
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "child %p, child->type = %d",
 		      child,
@@ -1073,7 +1073,7 @@ static bool box_normalise_inline_container(struct box *cont,
 	assert(cont->type == BOX_INLINE_CONTAINER);
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "cont %p", cont);
+	NSLOG(tinysurf, INFO, "cont %p", cont);
 #endif
 
 	for (child = cont->children; child != NULL; child = next_child) {
@@ -1148,7 +1148,7 @@ static bool box_normalise_inline_container(struct box *cont,
 	}
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "cont %p done", cont);
+	NSLOG(tinysurf, INFO, "cont %p done", cont);
 #endif
 
 	return true;
@@ -1171,7 +1171,7 @@ bool box_normalise_block(struct box *block,
 	ctx.root_style = root->style;
 
 #ifdef BOX_NORMALISE_DEBUG
-	NSLOG(tinyfox, INFO, "block %p, block->type %u", block, block->type);
+	NSLOG(tinysurf, INFO, "block %p, block->type %u", block, block->type);
 #endif
 
 	assert(block->type == BOX_BLOCK || block->type == BOX_INLINE_BLOCK ||
@@ -1179,7 +1179,7 @@ bool box_normalise_block(struct box *block,
 
 	for (child = block->children; child != NULL; child = next_child) {
 #ifdef BOX_NORMALISE_DEBUG
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "child %p, child->type = %d",
 		      child,

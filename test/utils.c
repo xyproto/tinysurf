@@ -1,13 +1,13 @@
 /*
  * Copyright 2016 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -448,8 +448,8 @@ START_TEST(filepath_search_path_test)
 
 #ifdef _WIN32
 	paths = filepath_path_to_strvec(
-		"C:/Program Files/TinyFox:D:\\cache:./resources");
-	ck_assert_str_eq(paths[0], "C:/Program Files/TinyFox");
+		"C:/Program Files/TinySurf:D:\\cache:./resources");
+	ck_assert_str_eq(paths[0], "C:/Program Files/TinySurf");
 	ck_assert_str_eq(paths[1], "D:\\cache");
 #else
 	paths = filepath_path_to_strvec("/usr/share:/opt/data:./resources");

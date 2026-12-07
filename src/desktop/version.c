@@ -1,13 +1,13 @@
 /*
  * Copyright 2019 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -19,10 +19,11 @@
 #include "desktop/version.h"
 #include "testament.h"
 
-const char *const tinyfox_version = "1.1.15"
+const char *const tinysurf_version = "1.1.15"
+
 #if defined(CI_BUILD)
-				    " (CI #" CI_BUILD ")"
+				     " (CI #" CI_BUILD ")"
 #endif
 	;
-const int tinyfox_version_major = 1;
-const int tinyfox_version_minor = 1;
+const int tinysurf_version_major = 1;
+const int tinysurf_version_minor = 1;

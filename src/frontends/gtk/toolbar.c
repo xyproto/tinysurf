@@ -1,13 +1,13 @@
 /*
  * Copyright 2019 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -41,9 +41,9 @@
 #include "desktop/save_text.h"
 #include "desktop/print.h"
 #include "desktop/hotlist.h"
-#include "tinyfox/content.h"
-#include "tinyfox/browser_window.h"
-#include "tinyfox/keypress.h"
+#include "tinysurf/content.h"
+#include "tinysurf/browser_window.h"
+#include "tinysurf/keypress.h"
 
 #include "gtk/toolbar_items.h"
 #include "gtk/completion.h"
@@ -657,7 +657,7 @@ static nserror nsgtk_toolbar_customisation_save(struct nsgtk_toolbar *tb)
 	nsoption_set_charp(toolbar_items, order);
 
 	/* ensure choices are saved */
-	tinyfox_mkpath(&choices, NULL, 2, nsgtk_config_home, "Choices");
+	tinysurf_mkpath(&choices, NULL, 2, nsgtk_config_home, "Choices");
 	if (choices != NULL) {
 		nsoption_write(choices, NULL, NULL);
 		free(choices);
@@ -912,7 +912,7 @@ nsgtk_browser_window_create(struct browser_window *bw, bool intab)
 		if (nsoption_charp(homepage_url) != NULL) {
 			addr = nsoption_charp(homepage_url);
 		} else {
-			addr = TINYFOX_HOMEPAGE;
+			addr = TINYSURF_HOMEPAGE;
 		}
 		res = nsurl_create(addr, &url);
 	}
@@ -1452,7 +1452,7 @@ static gboolean cutomize_button_clicked_cb(GtkWidget *widget, gpointer data)
 	/* create builder */
 	res = nsgtk_builder_new_from_resname("toolbar", &builder);
 	if (res != NSERROR_OK) {
-		NSLOG(tinyfox, INFO, "Toolbar UI builder init failed");
+		NSLOG(tinysurf, INFO, "Toolbar UI builder init failed");
 		return TRUE;
 	}
 
@@ -1711,7 +1711,7 @@ static gboolean home_button_clicked_cb(GtkWidget *widget, gpointer data)
 	if (nsoption_charp(homepage_url) != NULL) {
 		addr = nsoption_charp(homepage_url);
 	} else {
-		addr = TINYFOX_HOMEPAGE;
+		addr = TINYSURF_HOMEPAGE;
 	}
 
 	res = toolbar_navigate_to_url(tb, addr);
@@ -2001,7 +2001,7 @@ static gboolean savepage_button_clicked_cb(GtkWidget *widget, gpointer data)
 
 	d = opendir(path);
 	if (d == NULL) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Unable to open directory %s for complete save: %s",
 		      path,
@@ -2136,7 +2136,7 @@ static gboolean print_button_clicked_cb(GtkWidget *widget, gpointer data)
 	}
 
 	/* use previously saved settings if any */
-	tinyfox_mkpath(&settings_fname, NULL, 2, nsgtk_config_home, "Print");
+	tinysurf_mkpath(&settings_fname, NULL, 2, nsgtk_config_home, "Print");
 	if (settings_fname != NULL) {
 		print_settings = gtk_print_settings_new_from_file(
 			settings_fname, NULL);
@@ -2547,7 +2547,7 @@ savewindowsize_button_clicked_cb(GtkWidget *widget, gpointer data)
 	nsoption_set_int(window_width, gtk_widget_get_width(gtkwindow));
 	nsoption_set_int(window_height, gtk_widget_get_height(gtkwindow));
 
-	tinyfox_mkpath(&choices, NULL, 2, nsgtk_config_home, "Choices");
+	tinysurf_mkpath(&choices, NULL, 2, nsgtk_config_home, "Choices");
 	if (choices != NULL) {
 		nsoption_write(choices, NULL, NULL);
 		free(choices);
@@ -2689,7 +2689,7 @@ static gboolean localhistory_button_clicked_cb(GtkWidget *widget, gpointer data)
 
 		res = nsgtk_local_history_present(anchor, bw);
 		if (res != NSERROR_OK) {
-			NSLOG(tinyfox,
+			NSLOG(tinysurf,
 			      INFO,
 			      "Unable to present local history window.");
 		}
@@ -2723,7 +2723,7 @@ globalhistory_button_clicked_cb(GtkWidget *widget, gpointer data)
 	nserror res;
 	res = nsgtk_global_history_present();
 	if (res != NSERROR_OK) {
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "Unable to initialise global history window.");
 	}
@@ -2764,7 +2764,7 @@ showbookmarks_button_clicked_cb(GtkWidget *widget, gpointer data)
 	nserror res;
 	res = nsgtk_hotlist_present();
 	if (res != NSERROR_OK) {
-		NSLOG(tinyfox, INFO, "Unable to initialise bookmark window.");
+		NSLOG(tinysurf, INFO, "Unable to initialise bookmark window.");
 	}
 	return TRUE;
 }
@@ -2782,7 +2782,7 @@ static gboolean showcookies_button_clicked_cb(GtkWidget *widget, gpointer data)
 	nserror res;
 	res = nsgtk_cookies_present(NULL);
 	if (res != NSERROR_OK) {
-		NSLOG(tinyfox, INFO, "Unable to initialise cookies window.");
+		NSLOG(tinysurf, INFO, "Unable to initialise cookies window.");
 	}
 	return TRUE;
 }
@@ -2820,7 +2820,8 @@ static gboolean contents_button_clicked_cb(GtkWidget *widget, gpointer data)
 	struct nsgtk_toolbar *tb = (struct nsgtk_toolbar *)data;
 	nserror res;
 
-	res = toolbar_navigate_to_url(tb, "https://github.com/xyproto/tinyfox");
+	res = toolbar_navigate_to_url(tb,
+				      "https://github.com/xyproto/tinysurf");
 	if (res != NSERROR_OK) {
 		nsgtk_warning(messages_get_errorcode(res), 0);
 	}
@@ -2840,7 +2841,8 @@ static gboolean guide_button_clicked_cb(GtkWidget *widget, gpointer data)
 	struct nsgtk_toolbar *tb = (struct nsgtk_toolbar *)data;
 	nserror res;
 
-	res = toolbar_navigate_to_url(tb, "https://github.com/xyproto/tinyfox");
+	res = toolbar_navigate_to_url(tb,
+				      "https://github.com/xyproto/tinysurf");
 	if (res != NSERROR_OK) {
 		nsgtk_warning(messages_get_errorcode(res), 0);
 	}
@@ -2861,7 +2863,8 @@ static gboolean info_button_clicked_cb(GtkWidget *widget, gpointer data)
 	struct nsgtk_toolbar *tb = (struct nsgtk_toolbar *)data;
 	nserror res;
 
-	res = toolbar_navigate_to_url(tb, "https://github.com/xyproto/tinyfox");
+	res = toolbar_navigate_to_url(tb,
+				      "https://github.com/xyproto/tinysurf");
 	if (res != NSERROR_OK) {
 		nsgtk_warning(messages_get_errorcode(res), 0);
 	}

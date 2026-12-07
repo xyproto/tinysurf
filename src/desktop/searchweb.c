@@ -1,13 +1,13 @@
 /*
  * Copyright 2014 Vincent Sanders <vince@netsurf-browser.org>
  *
- * This file is part of TinyFox, https://github.com/xyproto/tinyfox
+ * This file is part of TinySurf, https://github.com/xyproto/tinysurf
  *
- * TinyFox is free software; you can redistribute it and/or modify
+ * TinySurf is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation; version 2 of the License.
  *
- * TinyFox is distributed in the hope that it will be useful,
+ * TinySurf is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
  * GNU General Public License for more details.
@@ -30,7 +30,7 @@
 #include "utils/log.h"
 #include "utils/url.h"
 #include "utils/nsoption.h"
-#include "tinyfox/content.h"
+#include "tinysurf/content.h"
 #include "content/hlcache.h"
 
 #include "desktop/searchweb.h"
@@ -288,7 +288,7 @@ static nserror search_web_ico_callback(hlcache_handle *ico,
 	switch (event->type) {
 
 	case CONTENT_MSG_DONE:
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "icon '%s' retrieved",
 		      nsurl_access(hlcache_handle_get_url(ico)));
@@ -297,7 +297,7 @@ static nserror search_web_ico_callback(hlcache_handle *ico,
 		break;
 
 	case CONTENT_MSG_ERROR:
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "icon %s error: %s",
 		      nsurl_access(hlcache_handle_get_url(ico)),
@@ -561,7 +561,7 @@ default_ico_callback(hlcache_handle *ico, const hlcache_event *event, void *pw)
 	switch (event->type) {
 
 	case CONTENT_MSG_DONE:
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "default icon '%s' retrieved",
 		      nsurl_access(hlcache_handle_get_url(ico)));
@@ -575,7 +575,7 @@ default_ico_callback(hlcache_handle *ico, const hlcache_event *event, void *pw)
 		break;
 
 	case CONTENT_MSG_ERROR:
-		NSLOG(tinyfox,
+		NSLOG(tinysurf,
 		      INFO,
 		      "icon %s error: %s",
 		      nsurl_access(hlcache_handle_get_url(ico)),
@@ -632,12 +632,12 @@ nserror search_web_init(const char *provider_fname)
 		if (ret != NSERROR_NOT_FOUND && ret != NSERROR_BAD_PARAMETER) {
 			return ret;
 		}
-		providers_size = tinyfox_search_engines_len;
+		providers_size = tinysurf_search_engines_len;
 		providers = malloc(providers_size + 1);
 		if (providers == NULL) {
 			return NSERROR_NOMEM;
 		}
-		memcpy(providers, tinyfox_search_engines, providers_size);
+		memcpy(providers, tinysurf_search_engines, providers_size);
 		providers[providers_size] = '\0';
 	}
 
