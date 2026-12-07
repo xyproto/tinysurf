@@ -437,12 +437,23 @@ static svgtiny_code
 svgtiny_parse_rect(dom_element *rect, struct svgtiny_parse_state state)
 {
 	svgtiny_code err;
-	float x, y, width, height;
+	float x = 0, y = 0, width = 0, height = 0;
 	float *p;
+	struct svgtiny_parse_internal_operation ops[] = {
+		{state.interned_x, SVGTIOP_LENGTH, &state.viewport_width, &x},
+		{state.interned_y, SVGTIOP_LENGTH, &state.viewport_height, &y},
+		{state.interned_width, SVGTIOP_LENGTH, &state.viewport_width, &width},
+		{state.interned_height, SVGTIOP_LENGTH, &state.viewport_height, &height},
+		{NULL, SVGTIOP_NONE, NULL, NULL},
+	};
 
 	svgtiny_setup_state_local(&state);
 
-	svgtiny_parse_position_attributes(rect, state, &x, &y, &width, &height);
+	err = svgtiny_parse_attributes(rect, &state, ops);
+	if (err != svgtiny_OK || width <= 0 || height <= 0) {
+		svgtiny_cleanup_state_local(&state);
+		return err;
+	}
 	svgtiny_parse_paint_attributes(rect, &state);
 	svgtiny_parse_transform_attributes(rect, &state);
 
@@ -683,7 +694,7 @@ svgtiny_parse_line(dom_element *line, struct svgtiny_parse_state state)
 	svgtiny_parse_paint_attributes(line, &state);
 	svgtiny_parse_transform_attributes(line, &state);
 
-	p = malloc(7 * sizeof p[0]);
+	p = malloc(6 * sizeof p[0]);
 	if (!p) {
 		svgtiny_cleanup_state_local(&state);
 		return svgtiny_OUT_OF_MEMORY;
@@ -695,9 +706,7 @@ svgtiny_parse_line(dom_element *line, struct svgtiny_parse_state state)
 	p[3] = svgtiny_PATH_LINE;
 	p[4] = x2;
 	p[5] = y2;
-	p[6] = svgtiny_PATH_CLOSE;
-
-	err = svgtiny_add_path(p, 7, &state);
+	err = svgtiny_add_path(p, 6, &state);
 
 	svgtiny_cleanup_state_local(&state);
 
@@ -1072,8 +1081,8 @@ static svgtiny_code initialise_parse_state(struct svgtiny_parse_state *state,
 	state->document = document;
 
 #define SVGTINY_STRING_ACTION2(s, n)                                           \
-	if (dom_string_create_interned((const uint8_t *)#n,                    \
-				       strlen(#n),                             \
+	if (dom_string_create_interned((const uint8_t *)n,                     \
+				       strlen(n),                              \
 				       &state->interned_##s) != DOM_NO_ERR) {  \
 		return svgtiny_LIBDOM_ERROR;                                   \
 	}

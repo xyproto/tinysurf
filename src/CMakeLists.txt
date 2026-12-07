@@ -285,6 +285,9 @@ endif()
 set(GTK_RES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res)
 if(WIN32)
   function(tinyfox_copy_resource source destination)
+    if(source STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res/Messages")
+      return()
+    endif()
     if(NOT IS_DIRECTORY "${source}")
       file(SIZE "${source}" size)
       if(size LESS 512)
@@ -336,6 +339,15 @@ foreach(language ${TINYFOX_MESSAGES_LANGUAGES})
     DEPENDS ${PROJECT_SOURCE_DIR}/resources/FatMessages ${TINYFOX_SPLIT_MESSAGES}
     VERBATIM)
   list(APPEND TINYFOX_MESSAGES ${MESSAGES_DIR}/${language}/Messages)
+  if(WIN32)
+    add_custom_command(
+      OUTPUT ${TINYFOX_GEN}/resources/${language}/Messages
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${TINYFOX_GEN}/resources/${language}
+      COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/${language}/Messages ${TINYFOX_GEN}/resources/${language}/Messages
+      DEPENDS ${MESSAGES_DIR}/${language}/Messages
+      VERBATIM)
+    list(APPEND TINYFOX_MESSAGES ${TINYFOX_GEN}/resources/${language}/Messages)
+  endif()
 endforeach()
 add_custom_command(
   OUTPUT ${MESSAGES_DIR}/Messages
@@ -343,6 +355,14 @@ add_custom_command(
   DEPENDS ${MESSAGES_DIR}/en/Messages
   VERBATIM)
 list(APPEND TINYFOX_MESSAGES ${MESSAGES_DIR}/Messages)
+if(WIN32)
+  add_custom_command(
+    OUTPUT ${TINYFOX_GEN}/resources/Messages
+    COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/Messages ${TINYFOX_GEN}/resources/Messages
+    DEPENDS ${MESSAGES_DIR}/Messages
+    VERBATIM)
+  list(APPEND TINYFOX_MESSAGES ${TINYFOX_GEN}/resources/Messages)
+endif()
 
 function(tinyfox_gresource name sourcedir)
   set(dependencies ${ARGN})

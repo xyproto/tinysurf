@@ -6,6 +6,21 @@ body { margin: 0; }
 </style>
 <img id="sized" sizes="32px" src="fixtures/image-16.svg"
      srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<img id="math-sized" sizes="clamp(16px, min(32px, 100vw), 64px)"
+     srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<img id="physical-sized" sizes="24pt"
+     srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<img id="eager-auto" width="16" sizes="auto, 32px"
+     srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<img id="class-auto" class="lazyload" width="16" sizes="auto, 32px"
+     srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<img id="lazy-auto" loading="lazy" width="16" sizes="auto, 32px"
+     srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+<picture>
+  <source sizes="auto, 32px"
+          srcset="fixtures/image-16.svg 16w, fixtures/image-32.svg 32w, fixtures/image-64.svg 64w">
+  <img id="picture-auto" loading="lazy" width="16">
+</picture>
 <picture>
   <source media="(min-width: 100000px)" srcset="fixtures/image-16.svg">
   <source media="(min-width: 1px)" sizes="32px"
@@ -56,7 +71,9 @@ function imageSource(id) {
 var expectedSized = devicePixelRatio > 1 ? 64 : 32;
 var tries = 0;
 function verifyImages() {
-    var pending = ["sized", "picture", "fallback", "lazy", "lazy-picture",
+    var pending = ["sized", "math-sized", "physical-sized", "eager-auto", "class-auto",
+                   "lazy-auto", "picture-auto",
+                   "picture", "fallback", "lazy", "lazy-picture",
                    "standard-lazy", "ordinary", "deferred-only",
                    "deferred-placeholder", "dynamic", "density", "resolution"].some(function (id) {
         return imageWidth(id) === 0 || !imageSource(id);
@@ -68,6 +85,20 @@ function verifyImages() {
     test("sizes and pixel density select a sufficiently wide image", function () {
         assertEquals(imageSource("sized"), "image-" + expectedSized + ".svg");
         assertEquals(imageWidth("sized"), imageWidth("reference32"));
+    });
+    test("math functions in sizes select the expected image", function () {
+        assertEquals(imageSource("math-sized"), "image-" + expectedSized + ".svg");
+        assertEquals(imageWidth("math-sized"), imageWidth("reference32"));
+    });
+    test("physical units in sizes preserve CSS pixel conversion", function () {
+        assertEquals(imageSource("physical-sized"), "image-" + expectedSized + ".svg");
+    });
+    test("auto sizes require lazy loading and work on picture sources", function () {
+        assertEquals(imageSource("eager-auto"), "image-" + expectedSized + ".svg");
+        assertEquals(imageSource("class-auto"), "image-" + expectedSized + ".svg");
+        var lazySize = devicePixelRatio > 1 ? 32 : 16;
+        assertEquals(imageSource("lazy-auto"), "image-" + lazySize + ".svg");
+        assertEquals(imageSource("picture-auto"), "image-" + lazySize + ".svg");
     });
     test("picture source media conditions and sizes are evaluated", function () {
         assertEquals(imageSource("picture"), "image-" + expectedSized + ".svg");

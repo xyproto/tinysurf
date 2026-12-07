@@ -162,6 +162,8 @@ static bool image_length(const char *text,
 	} unit_names[] = {{"px", CSS_UNIT_PX},
 			  {"vw", CSS_UNIT_VW},
 			  {"vh", CSS_UNIT_VH},
+			  {"vi", CSS_UNIT_VI},
+			  {"vb", CSS_UNIT_VB},
 			  {"vmin", CSS_UNIT_VMIN},
 			  {"vmax", CSS_UNIT_VMAX},
 			  {"em", CSS_UNIT_EM},
@@ -171,9 +173,10 @@ static bool image_length(const char *text,
 			  {"in", CSS_UNIT_IN},
 			  {"cm", CSS_UNIT_CM},
 			  {"mm", CSS_UNIT_MM},
+			  {"q", CSS_UNIT_Q},
 			  {"pt", CSS_UNIT_PT},
 			  {"pc", CSS_UNIT_PC}};
-	double value;
+	double value, factor = 1;
 	const char *p = text;
 	unsigned int i;
 
@@ -183,34 +186,87 @@ static bool image_length(const char *text,
 		end--;
 	if (depth > 16)
 		return false;
-	if (end - p > 6 && strncasecmp(p, "calc(", 5) == 0 && end[-1] == ')') {
-		const char *term = p + 5, *q;
+	if (end - p > 5 && end[-1] == ')' &&
+	    (strncasecmp(p, "min(", 4) == 0 ||
+	     strncasecmp(p, "max(", 4) == 0 ||
+	     strncasecmp(p, "clamp(", 6) == 0)) {
+		bool clamp = strncasecmp(p, "clamp(", 6) == 0;
+		bool minimum = strncasecmp(p, "min(", 4) == 0;
+		const char *term = p + (clamp ? 6 : 4), *q;
+		double values[3], aggregate = 0, part;
+		size_t count = 0;
+		int nesting = 0;
+
+		for (q = term; q < end; q++) {
+			if (q == end - 1 || (*q == ',' && nesting == 0)) {
+				if (!image_length(term, q, units, &part, depth + 1))
+					return false;
+				if (clamp) {
+					if (count >= 3)
+						return false;
+					values[count] = part;
+				} else if (count == 0) {
+					aggregate = part;
+				} else {
+					aggregate = minimum ? fmin(aggregate, part)
+							    : fmax(aggregate, part);
+				}
+				count++;
+				term = q + 1;
+			} else if (*q == '(') {
+				nesting++;
+			} else if (*q == ')') {
+				if (--nesting < 0)
+					return false;
+			}
+		}
+		if (nesting != 0 || count == 0 || (clamp && count != 3))
+			return false;
+		*length = clamp ? fmax(values[0], fmin(values[1], values[2]))
+				: aggregate;
+		return true;
+	}
+	if (depth > 0 ||
+	    (end - p > 6 && strncasecmp(p, "calc(", 5) == 0 && end[-1] == ')')) {
+		bool calc = end - p > 6 && strncasecmp(p, "calc(", 5) == 0 &&
+			    end[-1] == ')';
+		const char *term = calc ? p + 5 : p;
+		const char *term_end = calc ? end - 1 : end;
+		const char *q;
 		int nesting = 0;
 		double total = 0, part;
 		int sign = 1;
-		for (q = term; q < end - 1; q++) {
+		bool has_operator = false;
+		for (q = term; q < term_end; q++) {
 			if (*q == '(')
 				nesting++;
 			else if (*q == ')')
 				nesting--;
 			else if (nesting == 0 && (*q == '+' || *q == '-') &&
 				 q > term && ascii_is_space(q[-1]) &&
-				 q + 1 < end - 1 && ascii_is_space(q[1])) {
+				 q + 1 < term_end && ascii_is_space(q[1])) {
 				if (!image_length(
 					    term, q, units, &part, depth + 1))
 					return false;
 				total += sign * part;
 				sign = *q == '-' ? -1 : 1;
 				term = q + 1;
+				has_operator = true;
 			}
 		}
-		if (!image_length(term, end - 1, units, &part, depth + 1))
-			return false;
-		*length = total + sign * part;
-		return isfinite(*length);
+		if (calc || has_operator) {
+			if (nesting != 0 ||
+			    !image_length(term, term_end, units, &part, depth + 1))
+				return false;
+			*length = total + sign * part;
+			return isfinite(*length);
+		}
 	}
+	if (depth > 0 && p < end && (*p == '-' || *p == '+'))
+		factor = *p++ == '-' ? -1 : 1;
 	if (!image_number(&p, end, &value) || value > 1000000)
 		return false;
+	value *= factor;
 	if (p == end && value == 0) {
 		*length = 0;
 		return true;
@@ -218,6 +274,39 @@ static bool image_length(const char *text,
 	for (i = 0; i < sizeof(unit_names) / sizeof(unit_names[0]); i++) {
 		if ((size_t)(end - p) == strlen(unit_names[i].name) &&
 		    strncasecmp(p, unit_names[i].name, end - p) == 0) {
+			double width = FIXTOFLT(units->viewport_width);
+			double height = FIXTOFLT(units->viewport_height);
+
+			switch (unit_names[i].unit) {
+			case CSS_UNIT_VW:
+			case CSS_UNIT_VI:
+				*length = value * width / 100;
+				return true;
+			case CSS_UNIT_VH:
+			case CSS_UNIT_VB:
+				*length = value * height / 100;
+				return true;
+			case CSS_UNIT_VMIN:
+				*length = value * fmin(width, height) / 100;
+				return true;
+			case CSS_UNIT_VMAX:
+				*length = value * fmax(width, height) / 100;
+				return true;
+			case CSS_UNIT_Q:
+				*length = value * 96 / 101.6;
+				return true;
+			case CSS_UNIT_CM:
+				*length = value * 96 / 2.54;
+				return true;
+			case CSS_UNIT_MM:
+				*length = value * 96 / 25.4;
+				return true;
+			case CSS_UNIT_PT:
+				*length = value * 96 / 72;
+				return true;
+			default:
+				break;
+			}
 			*length = FIXTOFLT(
 				css_unit_len2css_px(NULL,
 						    units,
@@ -237,15 +326,17 @@ css_error html_image_source_size(const char *sizes,
 				 double *size)
 {
 	const char *p = sizes, *start;
+	bool first = true;
 
 	*size = FIXTOFLT(units->viewport_width);
 	while (p != NULL && *p != '\0') {
 		const char *end, *length;
 		int nesting = 0;
 		double value;
-		bool matches;
+		bool matches, is_first = first;
 		css_error error;
 
+		first = false;
 		while (ascii_is_space(*p) || *p == ',')
 			p++;
 		start = p;
@@ -273,7 +364,7 @@ css_error html_image_source_size(const char *sizes,
 			length--;
 		}
 		if (end - length == 4 && strncasecmp(length, "auto", 4) == 0 &&
-		    auto_size > 0) {
+		    is_first && length == start && auto_size > 0) {
 			value = auto_size;
 		} else if (!image_length(length, end, units, &value, 0) ||
 			   value < 0) {

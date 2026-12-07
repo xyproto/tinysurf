@@ -37,6 +37,7 @@
 #include <assert.h>
 #include <limits.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -129,6 +130,12 @@ static void layout_minmax_block(struct box *block,
 				const struct gui_layout_table *font_func,
 				const html_content *content);
 
+static int layout_scale_intrinsic(int size, int numerator, int denominator)
+{
+	int64_t scaled = (int64_t)size * numerator / denominator;
+	return scaled > INT_MAX ? INT_MAX : (int)scaled;
+}
+
 /**
  * Compute the size of replaced boxes with auto dimensions, according to
  * content.
@@ -186,7 +193,8 @@ static void layout_get_object_dimensions(struct box *box,
 
 		if (scaled && (intrinsic_width != 0)) {
 			/* Update height */
-			*height = (*width * intrinsic_height) / intrinsic_width;
+			*height = layout_scale_intrinsic(
+				*width, intrinsic_height, intrinsic_width);
 		}
 
 		scaled = false;
@@ -202,7 +210,8 @@ static void layout_get_object_dimensions(struct box *box,
 
 		if (scaled && (intrinsic_height != 0)) {
 			/* Update width */
-			*width = (*height * intrinsic_width) / intrinsic_height;
+			*width = layout_scale_intrinsic(
+				*height, intrinsic_width, intrinsic_height);
 		}
 
 	} else if (*width == AUTO) {
@@ -210,7 +219,8 @@ static void layout_get_object_dimensions(struct box *box,
 		 * and ratio of intrinsic dimensions */
 
 		if (intrinsic_height != 0)
-			*width = (*height * intrinsic_width) / intrinsic_height;
+			*width = layout_scale_intrinsic(
+				*height, intrinsic_width, intrinsic_height);
 		else
 			*width = intrinsic_width;
 
@@ -229,9 +239,15 @@ static void layout_get_object_dimensions(struct box *box,
 			*width = max_width;
 
 		if (intrinsic_width != 0)
-			*height = (*width * intrinsic_height) / intrinsic_width;
+			*height = layout_scale_intrinsic(
+				*width, intrinsic_height, intrinsic_width);
 		else
 			*height = intrinsic_height;
+
+		if (min_height > 0 && min_height > *height)
+			*height = min_height;
+		if (max_height >= 0 && max_height < *height)
+			*height = max_height;
 	}
 }
 
@@ -3403,7 +3419,8 @@ static bool layout_line(struct box *first,
 
 			content_reformat(b->object, false, b->width, b->height);
 
-			if (htype == CSS_HEIGHT_AUTO && b->object_scale == 0)
+			if (htype == CSS_HEIGHT_AUTO && b->object_scale == 0 &&
+			    content_get_type(b->object) != CONTENT_IMAGE)
 				b->height = content_get_height(b->object);
 		}
 

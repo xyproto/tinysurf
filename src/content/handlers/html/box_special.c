@@ -1295,14 +1295,16 @@ static bool box_image_get_candidate(dom_node *n,
 {
 	dom_node *parent = NULL, *child = NULL, *next;
 	char *classes = NULL, *loading = NULL;
-	bool lazy, success = true;
+	bool lazy, allows_auto, success = true;
 
 	*candidate = (struct html_image_candidate){0};
 	if (!box_get_attribute(n, "class", content->bctx, &classes) ||
 	    !box_get_attribute(n, "loading", content->bctx, &loading))
 		return false;
-	lazy = box_image_has_lazy_class(classes) ||
-	       (loading != NULL && strcasecmp(loading, "lazy") == 0);
+	allows_auto = loading != NULL && strcasecmp(loading, "lazy") == 0;
+	lazy = box_image_has_lazy_class(classes) || allows_auto;
+	if (!allows_auto)
+		auto_size = 0;
 
 	if (dom_node_get_parent_node(n, &parent) == DOM_NO_ERR &&
 	    parent != NULL && box_node_name_is(parent, "picture")) {

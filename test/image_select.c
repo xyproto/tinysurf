@@ -74,11 +74,34 @@ static const struct {
 	     {"10vh", 60},
 	     {"10vmin", 60},
 	     {"10vmax", 80},
+	     {"10vi", 80},
+	     {"10vb", 60},
+	     {"40q", 37.8},
 	     {"2in", 192},
+	     {"1cm", 96.0 / 2.54},
+	     {"10mm", 96.0 / 2.54},
+	     {"24pt", 32},
+	     {"2pc", 32},
 	     {"auto, 100vw", 250},
+	     {"(min-width: 720px) auto, 50vw", 400},
+	     {"(min-width: 900px) 100px, auto, 50vw", 400},
 	     {"calc(50vw - 20px)", 380},
 	     {"(min-width: 720px) calc(100vw - 2em), 100vw", 768},
 	     {"calc(50vw - calc(20px + 10px))", 370},
+	     {"min(50vw, 300px)", 300},
+	     {"max(50vw, 300px)", 400},
+	     {"clamp(200px, 50vw, 350px)", 350},
+	     {"clamp(500px, 50vw, 350px)", 500},
+	     {"clamp(10px, calc(20px - 30px), 40px)", 10},
+	     {"max(-10px, 20px)", 20},
+	     {"min(calc(50vw - 20px), max(300px, 350px))", 350},
+	     {"min(50vw - 20px, 500px)", 380},
+	     {"clamp(10px, 50vw - 20px, 500px)", 380},
+	     {"(min-width: 720px) clamp(200px, 50vw, 350px), 20px",
+	      350},
+	     {"min(100px,), 50vw", 400},
+	     {"clamp(10px, 20px), 50vw", 400},
+	     {"clamp(10px, 20px, 30px, 40px), 50vw", 400},
 	     {"-10px, 50vw", 400},
 	     {"50%, 50vw", 400},
 	     {"bad, 50vw", 400},
@@ -100,6 +123,30 @@ START_TEST(evaluates_responsive_sizes)
 			sizes[_i].sizes, ctx, &units, &media, 250, &actual),
 		CSS_OK);
 	ck_assert_float_eq_tol(actual, sizes[_i].expected, 0.1);
+	ck_assert_int_eq(css_select_ctx_destroy(ctx), CSS_OK);
+}
+END_TEST
+
+START_TEST(viewport_lengths_preserve_fractional_pixels)
+{
+	css_select_ctx *ctx;
+	css_unit_ctx fractional_units = units;
+	struct html_image_candidate candidate;
+	double actual;
+
+	fractional_units.viewport_width = INTTOFIX(801);
+	fractional_units.viewport_height = INTTOFIX(603);
+	ck_assert_int_eq(css_select_ctx_create(&ctx), CSS_OK);
+	ck_assert_int_eq(html_image_source_size("100vw", ctx, &fractional_units,
+						&media, 250, &actual), CSS_OK);
+	ck_assert_float_eq_tol(actual, 801, 0.01);
+	ck_assert(html_image_srcset_select("small 800w, large 802w", actual, 1,
+					   NULL, &candidate));
+	ck_assert_uint_eq(candidate.length, strlen("large"));
+	ck_assert_int_eq(strncmp(candidate.url, "large", candidate.length), 0);
+	ck_assert_int_eq(html_image_source_size("10vb", ctx, &fractional_units,
+						&media, 250, &actual), CSS_OK);
+	ck_assert_float_eq_tol(actual, 60.3, 0.01);
 	ck_assert_int_eq(css_select_ctx_destroy(ctx), CSS_OK);
 }
 END_TEST
@@ -163,6 +210,7 @@ int main(void)
 			    0,
 			    sizeof(sizes) / sizeof(sizes[0]));
 	tcase_add_test(tc, matches_picture_media);
+	tcase_add_test(tc, viewport_lengths_preserve_fractional_pixels);
 	suite_add_tcase(suite, tc);
 	runner = srunner_create(suite);
 	srunner_run_all(runner, CK_ENV);
