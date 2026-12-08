@@ -1688,6 +1688,34 @@ void html_schedule_rebuild(html_content *htmlc)
 	guit->misc->schedule((int)delay, html_rebuild_cb, htmlc);
 }
 
+static void html_reformat_cb(void *p)
+{
+	html_content *htmlc = p;
+
+	htmlc->reformat_pending = false;
+	if (htmlc->layout == NULL || htmlc->reflowing ||
+	    (htmlc->base.status != CONTENT_STATUS_READY &&
+	     htmlc->base.status != CONTENT_STATUS_DONE)) {
+		return;
+	}
+	content__reformat(&htmlc->base,
+			  false,
+			  htmlc->base.available_width,
+			  htmlc->base.available_height);
+}
+
+void html_schedule_reformat(html_content *htmlc, uint64_t delay)
+{
+	if (htmlc->reformat_pending) {
+		return;
+	}
+	if (delay > 1000) {
+		delay = 1000;
+	}
+	htmlc->reformat_pending = true;
+	guit->misc->schedule((int)delay, html_reformat_cb, htmlc);
+}
+
 /* exported interface documented in html/private.h */
 void html_flush_layout(html_content *htmlc)
 {
@@ -1721,6 +1749,10 @@ static void html_destroy(struct content *c)
 	if (html->rebuild_pending) {
 		guit->misc->schedule(-1, html_rebuild_cb, html);
 		html->rebuild_pending = false;
+	}
+	if (html->reformat_pending) {
+		guit->misc->schedule(-1, html_reformat_cb, html);
+		html->reformat_pending = false;
 	}
 	html_script_cancel_wait(html);
 

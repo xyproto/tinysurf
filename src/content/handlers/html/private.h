@@ -215,6 +215,7 @@ typedef struct html_content {
 	bool autofocus_done;
 
 	bool rebuild_pending;
+	bool reformat_pending;
 	bool styles_dirty;
 	uint64_t rebuild_ms;
 
@@ -382,6 +383,8 @@ bool fire_dom_keyboard_event(dom_string *type,
 			     uint32_t key);
 
 void html_schedule_rebuild(html_content *htmlc);
+
+void html_schedule_reformat(html_content *htmlc, uint64_t delay);
 
 /**
  * Bring the layout up to date now, for scripts that ask for geometry or
