@@ -964,6 +964,63 @@ static int item_min_contribution(const struct box *b)
 	return lh__automatic_min_width(b);
 }
 
+static bool span_track_grows(const struct grid_track_def *def, bool spans_fr)
+{
+	if (def->min_type == GS_FIXED) {
+		return false;
+	}
+	return !spans_fr || def->max_type == GS_FR;
+}
+
+static void size_flexible_tracks_indefinite(struct grid_axis *axis,
+					    const struct grid_item *items,
+					    int n_items,
+					    bool columns)
+{
+	int n = axis->count;
+	int *base = axis->size;
+	float fraction = 0;
+
+	for (int i = 0; i < n; i++) {
+		float flex = axis->defs[i].max_value;
+		if (axis->defs[i].max_type != GS_FR) {
+			continue;
+		}
+		fraction = max(fraction, flex > 1 ? base[i] / flex : base[i]);
+	}
+
+	for (int k = 0; k < n_items; k++) {
+		const struct grid_item *it = &items[k];
+		int a = clamp_index(columns ? it->c0 : it->r0, n);
+		int b = clamp_index(columns ? it->c1 : it->r1, n);
+		int rest = columns ? it->box->max_width : it->outer_height;
+		float flex = 0;
+		if (b <= a) {
+			continue;
+		}
+		rest -= axis->gap * (b - a - 1);
+		for (int i = a; i < b; i++) {
+			if (axis->defs[i].max_type == GS_FR) {
+				flex += axis->defs[i].max_value;
+			} else {
+				rest -= base[i];
+			}
+		}
+		if (flex <= 0 || rest <= 0) {
+			continue;
+		}
+		fraction = max(fraction, rest / (flex < 1 ? 1 : flex));
+	}
+
+	for (int i = 0; i < n; i++) {
+		if (axis->defs[i].max_type == GS_FR) {
+			int size = (int)(fraction * axis->defs[i].max_value +
+					 0.5f);
+			base[i] = max(base[i], size);
+		}
+	}
+}
+
 static void size_tracks(struct grid_axis *axis,
 			const struct grid_item *items,
 			int n_items,
@@ -1054,19 +1111,25 @@ static void size_tracks(struct grid_axis *axis,
 				   : it->outer_height;
 		int have = axis->gap * (b - a - 1);
 		int flexible = 0;
+		bool spans_fr = false;
 		if (b - a < 2) {
 			continue;
 		}
 		for (int i = a; i < b; i++) {
+			if (axis->defs[i].max_type == GS_FR) {
+				spans_fr = true;
+			}
+		}
+		for (int i = a; i < b; i++) {
 			have += base[i];
-			if (axis->defs[i].min_type != GS_FIXED) {
+			if (span_track_grows(&axis->defs[i], spans_fr)) {
 				flexible++;
 			}
 		}
 		if (need > have && flexible > 0) {
 			int extra = (need - have + flexible - 1) / flexible;
 			for (int i = a; i < b; i++) {
-				if (axis->defs[i].min_type != GS_FIXED) {
+				if (span_track_grows(&axis->defs[i], spans_fr)) {
 					base[i] += extra;
 					limit[i] = max(limit[i], base[i]);
 				}
@@ -1187,6 +1250,10 @@ static void size_tracks(struct grid_axis *axis,
 			if (axis->defs[i].max_type != GS_FR) {
 				base[i] = max(base[i], limit[i]);
 			}
+		}
+		if (fr_total > 0) {
+			size_flexible_tracks_indefinite(
+				axis, items, n_items, columns);
 		}
 	}
 

@@ -1179,8 +1179,25 @@ static void layout_minmax_block(struct box *block,
 			min = html_get_box_tree(block->object)->min_width;
 			max = html_get_box_tree(block->object)->max_width;
 		} else {
-			int w = AUTO, h = AUTO, mxw, mxh;
+			int w = AUTO, h = AUTO, mxw, mxh, px;
 
+			if (block->style != NULL &&
+			    css_computed_width_px(block->style,
+						  &content->unit_len_ctx,
+						  -1,
+						  &px) == CSS_WIDTH_SET) {
+				w = px;
+				using_min_border_box = using_max_border_box =
+					bs == CSS_BOX_SIZING_BORDER_BOX;
+			}
+			if (htype == CSS_HEIGHT_SET && hunit != CSS_UNIT_PCT &&
+			    bs != CSS_BOX_SIZING_BORDER_BOX) {
+				h = FIXTOINT(css_unit_len2device_px(
+					block->style,
+					&content->unit_len_ctx,
+					height,
+					hunit));
+			}
 			replaced_max_size(
 				&content->unit_len_ctx, block, &mxw, &mxh);
 			layout_get_object_dimensions(

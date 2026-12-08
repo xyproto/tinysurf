@@ -573,6 +573,9 @@ layout_flex__remaining_free_main(struct flex_ctx *ctx,
 	for (size_t i = line->first; i < item_count; i++) {
 		struct flex_item_data *item = &ctx->item.data[i];
 
+		if (lh__box_is_absolute(item->box)) {
+			continue;
+		}
 		if (item->freeze) {
 			remaining_free_main -= item->target_main_size;
 		} else {
@@ -812,6 +815,9 @@ layout_flex__resolve_line(struct flex_ctx *ctx, struct flex_line_data *line)
 		}
 
 		/* 4. Calculate initial free space */
+		if (lh__box_is_absolute(item->box)) {
+			continue;
+		}
 		if (item->freeze) {
 			initial_free_main -= item->target_main_size;
 		} else {

@@ -211,6 +211,20 @@ bool fire_dom_keyboard_event(dom_string *type,
 		case NS_KEY_ESCAPE:
 			dom_key = dom_string_ref(corestring_dom_Escape);
 			break;
+		case NS_KEY_CR:
+		case NS_KEY_NL:
+			dom_key = dom_string_ref(corestring_dom_Enter);
+			break;
+		case NS_KEY_TAB:
+		case NS_KEY_SHIFT_TAB:
+			dom_key = dom_string_ref(corestring_dom_Tab);
+			break;
+		case NS_KEY_DELETE_LEFT:
+			dom_key = dom_string_ref(corestring_dom_Backspace);
+			break;
+		case NS_KEY_DELETE_RIGHT:
+			dom_key = dom_string_ref(corestring_dom_Delete);
+			break;
 		case NS_KEY_LEFT:
 			dom_key = dom_string_ref(corestring_dom_ArrowLeft);
 			break;

@@ -221,7 +221,7 @@ static void svgtiny_parse_paint_attributes(dom_element *node,
 		 &state->stroke},
 		{/* stroke width */
 		 state->interned_stroke_width,
-		 SVGTIOP_INTLENGTH,
+		 SVGTIOP_LENGTH,
 		 &state->viewport_width,
 		 &state->stroke_width},
 		{state->interned_fill_rule,
@@ -1289,11 +1289,8 @@ struct svgtiny_shape *svgtiny_add_shape(struct svgtiny_parse_state *state)
 		shape->fill = state->fill;
 		shape->stroke = state->stroke;
 		shape->fill_rule = state->fill_rule;
-		shape->stroke_width = lroundf((float)state->stroke_width *
-					      (state->ctm.a + state->ctm.d) /
-					      2.0);
-		if (0 < state->stroke_width && shape->stroke_width == 0)
-			shape->stroke_width = 1;
+		shape->stroke_width = state->stroke_width *
+				      (state->ctm.a + state->ctm.d) / 2.0f;
 	}
 	return shape;
 }

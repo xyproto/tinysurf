@@ -186,6 +186,12 @@ dom_exception _dom_event_get_bubbles(dom_event *evt, bool *bubbles)
 	return DOM_NO_ERR;
 }
 
+dom_exception _dom_event_get_propagation_stopped(dom_event *evt, bool *stopped)
+{
+	*stopped = evt->stop || evt->stop_now;
+	return DOM_NO_ERR;
+}
+
 /**
  * Get whether this event can be cancelable
  *

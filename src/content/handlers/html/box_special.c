@@ -611,7 +611,8 @@ box_input_text(html_content *html, struct box *box, struct dom_node *node)
 		box->type = BOX_BLOCK;
 		break;
 	default:
-		box->type = BOX_INLINE_BLOCK;
+		box->type = box->type == BOX_BLOCK ? BOX_BLOCK
+						   : BOX_INLINE_BLOCK;
 		break;
 	}
 
@@ -849,7 +850,16 @@ static bool box_button(dom_node *n,
 	box->flags |= IS_REPLACED;
 	gadget->box = box;
 
-	box->type = BOX_INLINE_BLOCK;
+	switch (box->type) {
+	case BOX_BLOCK:
+	case BOX_FLEX:
+	case BOX_INLINE_FLEX:
+	case BOX_INLINE_BLOCK:
+		break;
+	default:
+		box->type = BOX_INLINE_BLOCK;
+		break;
+	}
 
 	/* Just render the contents */
 

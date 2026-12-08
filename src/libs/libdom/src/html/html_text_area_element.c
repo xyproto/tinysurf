@@ -278,7 +278,7 @@ dom_html_text_area_element_set_value(dom_html_text_area_element *ele,
 	if (ele->value != NULL)
 		dom_string_ref(ele->value);
 
-	return dom_node_set_text_content((dom_node *)ele, ele->value);
+	return DOM_NO_ERR;
 }
 
 /*------------------------------------------------------------------------*/

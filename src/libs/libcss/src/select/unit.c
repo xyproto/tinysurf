@@ -172,6 +172,64 @@ css_unit__font_size_px(const css_computed_style *style,
 	return font_length;
 }
 
+static inline css_fixed
+css_unit__px_per_unit(const css_unit_len_measure measure,
+		      const css_computed_style *ref_style,
+		      const css_computed_style *root_style,
+		      const css_fixed font_size_default,
+		      const css_fixed font_size_minimum,
+		      const css_fixed viewport_height,
+		      const css_fixed viewport_width,
+		      const css_unit unit,
+		      void *pw);
+
+static css_fixed
+css_unit__line_height_px(const css_unit_len_measure measure,
+			 const css_computed_style *style,
+			 const css_computed_style *root_style,
+			 const css_fixed font_size_default,
+			 const css_fixed font_size_minimum,
+			 const css_fixed viewport_height,
+			 const css_fixed viewport_width,
+			 void *pw)
+{
+	css_fixed font_px = css_unit__font_size_px(style,
+						   font_size_default,
+						   font_size_minimum,
+						   viewport_height,
+						   viewport_width);
+	css_fixed length = 0;
+	css_unit unit = CSS_UNIT_PX;
+
+	if (style == NULL) {
+		return FMUL(font_px, FLTTOFIX(1.2));
+	}
+	switch (css_computed_line_height(style, &length, &unit)) {
+	case CSS_LINE_HEIGHT_NUMBER:
+		return FMUL(font_px, length);
+	case CSS_LINE_HEIGHT_DIMENSION:
+		if (unit == CSS_UNIT_PCT) {
+			return FDIV(FMUL(font_px, length), F_100);
+		}
+		if (unit == CSS_UNIT_LH) {
+			break;
+		}
+		return FMUL(length,
+			    css_unit__px_per_unit(measure,
+						  style,
+						  root_style,
+						  font_size_default,
+						  font_size_minimum,
+						  viewport_height,
+						  viewport_width,
+						  unit,
+						  pw));
+	default:
+		break;
+	}
+	return FMUL(font_px, FLTTOFIX(1.2));
+}
+
 /**
  * Get the number of CSS pixels for a given unit.
  *
@@ -227,6 +285,16 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 						   viewport_height,
 						   viewport_width),
 			    FLTTOFIX(0.4));
+
+	case CSS_UNIT_LH:
+		return css_unit__line_height_px(measure,
+						ref_style,
+						root_style,
+						font_size_default,
+						font_size_minimum,
+						viewport_height,
+						viewport_width,
+						pw);
 
 	case CSS_UNIT_PX:
 		return F_1;

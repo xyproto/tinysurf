@@ -31,7 +31,7 @@ struct svgtiny_shape {
 	float text_x, text_y;
 	svgtiny_colour fill;
 	svgtiny_colour stroke;
-	int stroke_width;
+	float stroke_width;
 	svgtiny_fill_rule fill_rule;
 };
 

@@ -205,8 +205,10 @@ static bool svg_redraw_internal(svg_content *svg,
 				pstyle.stroke_colour = BGR(
 					diagram->shape[i].stroke);
 			}
-			pstyle.stroke_width = plot_style_int_to_fixed(
-				diagram->shape[i].stroke_width);
+			pstyle.stroke_width = (plot_style_fixed)(
+				diagram->shape[i].stroke_width *
+				(transform[0] + transform[3]) / 2 *
+				PLOT_STYLE_SCALE);
 
 			/* fill style */
 			if (diagram->shape[i].fill == svgtiny_TRANSPARENT) {

@@ -1481,7 +1481,7 @@ static nserror mouse_action_drag_none(html_content *html,
 	 */
 	switch (mas.result.action) {
 	case ACTION_SUBMIT:
-		res = form_submit(content_get_url(c),
+		res = form_request_submit(content_get_url(c),
 				  browser_window_find_target(
 					  bw, mas.gadget.target, mouse),
 				  mas.gadget.control->form,
@@ -1590,6 +1590,49 @@ nserror html_mouse_action(struct content *c,
 }
 
 
+static dom_node *html_key_event_target(html_content *html)
+{
+	if (html->focus_type == HTML_FOCUS_TEXTAREA &&
+	    html->focus_owner.textarea != NULL &&
+	    html->focus_owner.textarea->gadget != NULL &&
+	    html->focus_owner.textarea->gadget->node != NULL) {
+		return html->focus_owner.textarea->gadget->node;
+	}
+	if (html->layout != NULL) {
+		return html->layout->node;
+	}
+	return NULL;
+}
+
+static bool html_key_has_keypress(uint32_t key)
+{
+	if (key == NS_KEY_CR || key == NS_KEY_NL) {
+		return true;
+	}
+	return key > 0x1F && (key < 0x7F || key > 0x9F) &&
+	       (key < NS_KEY_LINE_START || key > NS_KEY_REDO);
+}
+
+static bool html_fire_key_events(html_content *html, uint32_t key)
+{
+	dom_node *target = html_key_event_target(html);
+	bool editing = html->focus_type == HTML_FOCUS_TEXTAREA;
+	bool proceed;
+
+	if (target == NULL) {
+		return true;
+	}
+	dom_node_ref(target);
+	proceed = fire_dom_keyboard_event(
+		corestring_dom_keydown, target, true, true, key);
+	if (proceed && html_key_has_keypress(key)) {
+		proceed = fire_dom_keyboard_event(
+			corestring_dom_keypress, target, true, true, key);
+	}
+	dom_node_unref(target);
+	return proceed || !editing;
+}
+
 /**
  * Handle keypresses.
  *
@@ -1633,12 +1676,8 @@ bool html_keypress(struct content *c, uint32_t key)
 	 * `event.preventDefault()` then we won't handle the event when
 	 * we're not supposed to.
 	 */
-	if (html->layout != NULL && html->layout->node != NULL) {
-		fire_dom_keyboard_event(corestring_dom_keydown,
-					html->layout->node,
-					true,
-					true,
-					key);
+	if (!html_fire_key_events(html, key)) {
+		return true;
 	}
 
 	switch (html->focus_type) {

@@ -2170,6 +2170,26 @@ nserror form_submit(nsurl *page_url,
 }
 
 
+nserror form_request_submit(nsurl *page_url,
+			    struct browser_window *target,
+			    struct form *form,
+			    struct form_control *submit_button)
+{
+	dom_node *node = form->node;
+	bool proceed = true;
+
+	if (node != NULL) {
+		dom_node_ref(node);
+		proceed = fire_generic_dom_event(
+			corestring_dom_submit, node, true, true);
+		dom_node_unref(node);
+	}
+	if (!proceed) {
+		return NSERROR_OK;
+	}
+	return form_submit(page_url, target, form, submit_button);
+}
+
 /* exported interface documented in html/form_internal.h */
 void form_gadget_update_value(struct form_control *control, char *value)
 {

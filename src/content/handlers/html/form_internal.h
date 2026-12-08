@@ -360,6 +360,11 @@ nserror form_submit(struct nsurl *page_url,
 		    struct form *form,
 		    struct form_control *submit_button);
 
+nserror form_request_submit(struct nsurl *page_url,
+			    struct browser_window *target,
+			    struct form *form,
+			    struct form_control *submit_button);
+
 
 /**
  * Update gadget value.

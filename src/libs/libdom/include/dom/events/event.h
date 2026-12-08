@@ -54,6 +54,10 @@ dom_exception _dom_event_get_bubbles(dom_event *evt, bool *bubbles);
 #define dom_event_get_bubbles(e, b)                                            \
 	_dom_event_get_bubbles((dom_event *)(e), (bool *)(b))
 
+dom_exception _dom_event_get_propagation_stopped(dom_event *evt, bool *stopped);
+#define dom_event_get_propagation_stopped(e, s)                                \
+	_dom_event_get_propagation_stopped((dom_event *)(e), (bool *)(s))
+
 dom_exception _dom_event_get_cancelable(dom_event *evt, bool *cancelable);
 #define dom_event_get_cancelable(e, c)                                         \
 	_dom_event_get_cancelable((dom_event *)(e), (bool *)(c))

@@ -136,14 +136,16 @@ method EventTarget::addEventListener()
 	flags = event_listener_options(ctx, argc, argv);
 	listeners = qjsky_event_target_listeners(ctx, this_val, argv[0], true, &created);
 	if (JS_IsException(listeners)) return listeners;
-	if (created && priv->is_node) {
+	if (created && (priv->is_node || qjsky_is_global(ctx, this_val))) {
 		dom_string *ev_ty_s = qjsky_to_dom_string(ctx, argv[0]);
 		if (ev_ty_s == NULL) {
 			JS_FreeValue(ctx, listeners);
 			return JS_EXCEPTION;
 		}
 		qjsky_register_event_listener_for(
-			ctx, (dom_element *)((node_private_t *)priv)->node,
+			ctx,
+			priv->is_node ? (dom_element *)((node_private_t *)priv)->node
+				      : NULL,
 			ev_ty_s,
 			!!(flags & ELF_CAPTURE));
 		dom_string_unref(ev_ty_s);

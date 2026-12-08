@@ -1184,7 +1184,7 @@ css_hint_height_width_textarea(nscss_select_ctx *ctx, dom_node *node)
 				    &hint->data.length.value,
 				    &hint->data.length.unit)) {
 			hint->prop = CSS_PROP_HEIGHT;
-			hint->data.length.unit = CSS_UNIT_EM;
+			hint->data.length.unit = CSS_UNIT_LH;
 			hint->status = CSS_HEIGHT_SET;
 			css_hint_advance(&hint);
 		}

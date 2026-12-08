@@ -1627,6 +1627,36 @@ static void qjsky_run_handler(JSContext *ctx,
 static void qjsky_enter_thread(jsthread *thread);
 static void qjsky_leave_thread(jsthread *thread);
 
+static struct dom_document *qjsky_thread_document(jsthread *thread)
+{
+	if (thread->window_priv == NULL || thread->window_priv->htmlc == NULL) {
+		return NULL;
+	}
+	return thread->window_priv->htmlc->document;
+}
+
+static bool qjsky_is_document(jsthread *thread, dom_node *node)
+{
+	struct dom_document *doc = qjsky_thread_document(thread);
+
+	return doc != NULL && (dom_node *)doc == node;
+}
+
+static bool qjsky_event_reaches_window(dom_event *evt, dom_event_flow_phase phase)
+{
+	bool bubbles = false;
+	bool stopped = false;
+
+	if (phase == DOM_AT_TARGET &&
+	    (dom_event_get_bubbles(evt, &bubbles) != DOM_NO_ERR || !bubbles)) {
+		return false;
+	}
+	if (dom_event_get_propagation_stopped(evt, &stopped) != DOM_NO_ERR) {
+		return false;
+	}
+	return !stopped;
+}
+
 static void
 qjsky_event_dispatch(dom_event *evt, jsthread *thread, bool capture_listener)
 {
@@ -1660,10 +1690,28 @@ qjsky_event_dispatch(dom_event *evt, jsthread *thread, bool capture_listener)
 	type = qjsky_string(ctx, name);
 	if (!JS_IsException(node) && !JS_IsException(event) &&
 	    !JS_IsException(type)) {
+		bool at_document = qjsky_is_document(thread, (dom_node *)targ);
+		if (at_document && capture_listener) {
+			qjsky_run_listeners(ctx,
+					    thread->global,
+					    type,
+					    event,
+					    DOM_CAPTURING_PHASE);
+		}
 		if (!capture_listener) {
 			qjsky_run_handler(ctx, node, name, targ, event, evt);
 		}
 		qjsky_run_listeners(ctx, node, type, event, phase);
+		if (at_document && !capture_listener &&
+		    qjsky_event_reaches_window(evt, phase)) {
+			qjsky_run_handler(
+				ctx, thread->global, name, NULL, event, evt);
+			qjsky_run_listeners(ctx,
+					    thread->global,
+					    type,
+					    event,
+					    DOM_BUBBLING_PHASE);
+		}
 	} else {
 		qjsky_dump_error(ctx);
 	}
@@ -1711,6 +1759,11 @@ static void qjsky_add_dom_listener(jsthread *thread,
 	dom_event_listener_unref(listen);
 }
 
+bool qjsky_is_global(JSContext *ctx, JSValueConst val)
+{
+	return JS_IsSameValue(ctx, val, qjsky_thread(ctx)->global);
+}
+
 void qjsky_register_event_listener_for(JSContext *ctx,
 				       struct dom_element *ele,
 				       dom_string *name,
@@ -1721,8 +1774,13 @@ void qjsky_register_event_listener_for(JSContext *ctx,
 	JSAtom atom;
 	int has;
 
-	obj = ele == NULL ? JS_DupValue(ctx, thread->global)
-			  : qjsky_node(ctx, (struct dom_node *)ele);
+	if (ele == NULL) {
+		ele = (struct dom_element *)qjsky_thread_document(thread);
+		if (ele == NULL) {
+			return;
+		}
+	}
+	obj = qjsky_node(ctx, (struct dom_node *)ele);
 	if (JS_IsException(obj)) {
 		JS_FreeValue(ctx, JS_GetException(ctx));
 		return;
@@ -1743,7 +1801,7 @@ void qjsky_register_event_listener_for(JSContext *ctx,
 	}
 	JS_FreeAtom(ctx, atom);
 	JS_FreeValue(ctx, registered);
-	if (has != 0 || ele == NULL) {
+	if (has != 0) {
 		return;
 	}
 	qjsky_add_dom_listener(thread, ele, name, false);
@@ -5789,7 +5847,7 @@ qjsky_fire_content_loaded(jsthread *thread, struct dom_document *doc)
 							      evt,
 							      &success);
 		}
-		if (!thread->pending_destroy) {
+		if (!thread->pending_destroy && doc == NULL) {
 			qjsky_fire_window_event(thread, evt, name, NULL);
 		}
 	}

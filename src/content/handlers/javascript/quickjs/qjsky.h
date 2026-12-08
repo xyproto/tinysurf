@@ -146,6 +146,7 @@ int qjsky_set_event_handler(JSContext *ctx,
 			    JSValueConst obj,
 			    const char *name,
 			    JSValueConst handler);
+bool qjsky_is_global(JSContext *ctx, JSValueConst val);
 void qjsky_register_event_listener_for(JSContext *ctx,
 				       struct dom_element *ele,
 				       dom_string *name,

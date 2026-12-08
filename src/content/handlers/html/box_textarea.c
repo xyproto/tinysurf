@@ -21,6 +21,7 @@
  * Box tree treeview box replacement (implementation).
  */
 
+#include <stdlib.h>
 #include <string.h>
 #include <dom/dom.h>
 
@@ -41,6 +42,32 @@
 #include "html/form_internal.h"
 
 
+static void box_textarea_fire_input(struct form_control *gadget,
+				    const char *before)
+{
+	dom_node *node = gadget->node;
+	const char *after = gadget->value != NULL ? gadget->value : "";
+
+	if (node == NULL || strcmp(before != NULL ? before : "", after) == 0) {
+		return;
+	}
+	dom_node_ref(node);
+	fire_generic_dom_event(corestring_dom_input, node, true, false);
+	dom_node_unref(node);
+}
+
+static bool box_textarea_widget_keypress(struct form_control *gadget,
+					 struct textarea *ta,
+					 uint32_t key)
+{
+	char *before = gadget->value != NULL ? strdup(gadget->value) : NULL;
+	bool handled = textarea_keypress(ta, key);
+
+	box_textarea_fire_input(gadget, before);
+	free(before);
+	return handled;
+}
+
 nserror box_textarea_keypress(html_content *html, struct box *box, uint32_t key)
 {
 	struct form_control *gadget = box->gadget;
@@ -52,7 +79,7 @@ nserror box_textarea_keypress(html_content *html, struct box *box, uint32_t key)
 	assert(ta != NULL);
 
 	if (gadget->type == GADGET_TEXTAREA) {
-		if (textarea_keypress(ta, key)) {
+		if (box_textarea_widget_keypress(gadget, ta, key)) {
 			return NSERROR_OK;
 		} else {
 			return NSERROR_INVALID;
@@ -64,7 +91,7 @@ nserror box_textarea_keypress(html_content *html, struct box *box, uint32_t key)
 	case NS_KEY_NL:
 	case NS_KEY_CR:
 		if (form) {
-			res = form_submit(
+			res = form_request_submit(
 				content_get_url(c), html->bw, form, NULL);
 		}
 		break;
@@ -107,7 +134,7 @@ nserror box_textarea_keypress(html_content *html, struct box *box, uint32_t key)
 
 	default:
 		/* Pass to textarea widget */
-		if (!textarea_keypress(ta, key)) {
+		if (!box_textarea_widget_keypress(gadget, ta, key)) {
 			res = NSERROR_INVALID;
 		}
 		break;
