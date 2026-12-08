@@ -4274,6 +4274,8 @@ static JSValue qjsky_native_fetch(JSContext *ctx,
 	jsthread *thread = qjsky_thread(ctx);
 	struct qjsky_fetch *f = NULL;
 	const char *url_s = NULL, *method = NULL, *body = NULL;
+	const uint8_t *body_bytes = NULL;
+	size_t body_len = 0;
 	char **headers = NULL;
 	int64_t n_headers = 0;
 	nsurl *url = NULL;
@@ -4301,9 +4303,14 @@ static JSValue qjsky_native_fetch(JSContext *ctx,
 		goto out;
 	}
 	if (post && !JS_IsUndefined(argv[3]) && !JS_IsNull(argv[3])) {
-		body = JS_ToCString(ctx, argv[3]);
-		if (body == NULL) {
-			goto out;
+		body_bytes = JS_GetArrayBuffer(ctx, &body_len, argv[3]);
+		if (body_bytes == NULL) {
+			JS_FreeValue(ctx, JS_GetException(ctx));
+			body = JS_ToCStringLen(ctx, &body_len, argv[3]);
+			if (body == NULL) {
+				goto out;
+			}
+			body_bytes = (const uint8_t *)body;
 		}
 	}
 	credentials = JS_ToBool(ctx, argv[4]);
@@ -4352,18 +4359,33 @@ static JSValue qjsky_native_fetch(JSContext *ctx,
 	f->next = thread->fetches;
 	thread->fetches = f;
 
-	err = fetch_start(url,
-			  qjsky_document_url(thread),
-			  qjsky_fetch_cb,
-			  f,
-			  false,
-			  post ? (body != NULL ? body : "") : NULL,
-			  NULL,
-			  true,
-			  false,
-			  credentials != 0,
-			  (const char **)headers,
-			  &f->fetch);
+	if (post) {
+		err = fetch_start_raw(url,
+				      qjsky_document_url(thread),
+				      qjsky_fetch_cb,
+				      f,
+				      false,
+				      body_bytes,
+				      body_len,
+				      true,
+				      false,
+				      credentials != 0,
+				      (const char **)headers,
+				      &f->fetch);
+	} else {
+		err = fetch_start(url,
+				  qjsky_document_url(thread),
+				  qjsky_fetch_cb,
+				  f,
+				  false,
+				  NULL,
+				  NULL,
+				  true,
+				  false,
+				  credentials != 0,
+				  (const char **)headers,
+				  &f->fetch);
+	}
 	if (err != NSERROR_OK) {
 		qjsky_fetch_unlink(thread, f);
 		qjsky_fetch_free(ctx, f);

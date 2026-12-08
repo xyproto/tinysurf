@@ -367,14 +367,27 @@ static bool fetch_curl_can_fetch(const nsurl *url)
  * allocate postdata
  */
 static struct fetch_postdata *
-fetch_curl_alloc_postdata(const char *post_urlenc,
+fetch_curl_alloc_postdata(struct fetch *parent_fetch,
+			  const char *post_urlenc,
 			  const struct fetch_multipart_data *post_multipart)
 {
 	struct fetch_postdata *postdata;
+	const uint8_t *raw;
+	size_t raw_len;
 	postdata = calloc(1, sizeof(struct fetch_postdata));
 	if (postdata != NULL) {
 
-		if (post_urlenc) {
+		if (fetch_get_raw_body(parent_fetch, &raw, &raw_len)) {
+			postdata->type = FETCH_POSTDATA_RAW;
+			postdata->data.raw.data = malloc(raw_len + 1);
+			if (postdata->data.raw.data == NULL) {
+				free(postdata);
+				return NULL;
+			}
+			memcpy(postdata->data.raw.data, raw, raw_len);
+			postdata->data.raw.data[raw_len] = 0;
+			postdata->data.raw.len = raw_len;
+		} else if (post_urlenc) {
 			postdata->type = FETCH_POSTDATA_URLENC;
 			postdata->data.urlenc = strdup(post_urlenc);
 			if (postdata->data.urlenc == NULL) {
@@ -407,6 +420,9 @@ static void fetch_curl_free_postdata(struct fetch_postdata *postdata)
 			break;
 		case FETCH_POSTDATA_URLENC:
 			free(postdata->data.urlenc);
+			break;
+		case FETCH_POSTDATA_RAW:
+			free(postdata->data.raw.data);
 			break;
 		case FETCH_POSTDATA_MULTIPART:
 			fetch_multipart_data_destroy(postdata->data.multipart);
@@ -500,7 +516,8 @@ static void *fetch_curl_setup(struct fetch *parent_fetch,
 	if (fetch->host == NULL) {
 		goto failed;
 	}
-	fetch->postdata = fetch_curl_alloc_postdata(post_urlenc,
+	fetch->postdata = fetch_curl_alloc_postdata(parent_fetch,
+						    post_urlenc,
 						    post_multipart);
 	if (fetch->postdata == NULL) {
 		goto failed;
@@ -1186,7 +1203,16 @@ static CURLcode fetch_curl_set_postdata(struct curl_fetch_info *f)
 	case FETCH_POSTDATA_URLENC:
 		SETOPT(NSCURL_POSTDATA_CURLOPT, NULL);
 		SETOPT(CURLOPT_HTTPGET, 0L);
+		SETOPT(CURLOPT_POSTFIELDSIZE, -1L);
 		SETOPT(CURLOPT_POSTFIELDS, f->postdata->data.urlenc);
+		break;
+
+	case FETCH_POSTDATA_RAW:
+		SETOPT(NSCURL_POSTDATA_CURLOPT, NULL);
+		SETOPT(CURLOPT_HTTPGET, 0L);
+		SETOPT(CURLOPT_POSTFIELDSIZE_LARGE,
+		       (curl_off_t)f->postdata->data.raw.len);
+		SETOPT(CURLOPT_POSTFIELDS, f->postdata->data.raw.data);
 		break;
 
 	case FETCH_POSTDATA_MULTIPART:

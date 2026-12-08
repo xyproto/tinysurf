@@ -24,6 +24,8 @@
 #define _TINYSURF_DESKTOP_FETCH_H_
 
 #include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #include "utils/config.h"
 #include "utils/nsurl.h"
@@ -103,6 +105,7 @@ typedef enum {
 	FETCH_POSTDATA_NONE,
 	FETCH_POSTDATA_URLENC,
 	FETCH_POSTDATA_MULTIPART,
+	FETCH_POSTDATA_RAW,
 } fetch_postdata_type;
 
 
@@ -129,6 +132,10 @@ struct fetch_postdata {
 		char *urlenc;
 		/** Multipart post data if type is FETCH_POSTDATA_MULTIPART */
 		struct fetch_multipart_data *multipart;
+		struct {
+			uint8_t *data;
+			size_t len;
+		} raw;
 	} data;
 };
 
@@ -178,6 +185,23 @@ nserror fetch_start(nsurl *url,
 		    bool credentials,
 		    const char *headers[],
 		    struct fetch **fetch_out);
+
+nserror fetch_start_raw(nsurl *url,
+			nsurl *referer,
+			fetch_callback callback,
+			void *p,
+			bool only_2xx,
+			const uint8_t *body,
+			size_t body_len,
+			bool verifiable,
+			bool downgrade_tls,
+			bool credentials,
+			const char *headers[],
+			struct fetch **fetch_out);
+
+bool fetch_get_raw_body(const struct fetch *fetch,
+			const uint8_t **data,
+			size_t *len);
 
 bool fetch_sends_credentials(const struct fetch *fetch);
 

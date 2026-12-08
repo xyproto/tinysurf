@@ -3752,14 +3752,17 @@
         if (body === undefined || body === null) {
             return null;
         }
-        if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) {
-            return native.utf8Decode(body);
+        if (body instanceof ArrayBuffer) {
+            return body.slice(0);
+        }
+        if (ArrayBuffer.isView(body)) {
+            return body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength);
         }
         if (body instanceof FormData) {
-            return native.utf8Decode(encodeMultipart(body).bytes);
+            return bodyToString(encodeMultipart(body).bytes);
         }
         if (body instanceof Blob) {
-            return native.utf8Decode(body._bytes);
+            return bodyToString(body._bytes);
         }
         return String(body);
     }
@@ -3846,7 +3849,7 @@
         }
         var headers = new Headers(init.headers !== undefined ? init.headers : (base ? base.headers : undefined));
         var multipart = body instanceof FormData ? encodeMultipart(body) : null;
-        var bodyText = multipart ? native.utf8Decode(multipart.bytes) : bodyToString(body);
+        var bodyText = bodyToString(multipart ? multipart.bytes : body);
         var contentType = multipart ? multipart.type : defaultContentType(body);
         if (bodyText !== null && contentType !== null && !headers.has("content-type")) {
             headers.set("content-type", contentType);
