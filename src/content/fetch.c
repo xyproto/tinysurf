@@ -460,20 +460,21 @@ nserror fetch_fdset(fd_set *read_fd_set,
 	return NSERROR_OK;
 }
 
-static nserror fetch_start_internal(nsurl *url,
-				    nsurl *referer,
-				    fetch_callback callback,
-				    void *p,
-				    bool only_2xx,
-				    const char *post_urlenc,
-				    const struct fetch_multipart_data *post_multipart,
-				    const uint8_t *raw_body,
-				    size_t raw_body_len,
-				    bool verifiable,
-				    bool downgrade_tls,
-				    bool credentials,
-				    const char *headers[],
-				    struct fetch **fetch_out)
+static nserror
+fetch_start_internal(nsurl *url,
+		     nsurl *referer,
+		     fetch_callback callback,
+		     void *p,
+		     bool only_2xx,
+		     const char *post_urlenc,
+		     const struct fetch_multipart_data *post_multipart,
+		     const uint8_t *raw_body,
+		     size_t raw_body_len,
+		     bool verifiable,
+		     bool downgrade_tls,
+		     bool credentials,
+		     const char *headers[],
+		     struct fetch **fetch_out)
 {
 	struct fetch *fetch;
 	lwc_string *scheme;
@@ -841,10 +842,20 @@ nserror fetch_start(nsurl *url,
 		    const char *headers[],
 		    struct fetch **fetch_out)
 {
-	return fetch_start_internal(url, referer, callback, p, only_2xx,
-				    post_urlenc, post_multipart, NULL, 0,
-				    verifiable, downgrade_tls, credentials,
-				    headers, fetch_out);
+	return fetch_start_internal(url,
+				    referer,
+				    callback,
+				    p,
+				    only_2xx,
+				    post_urlenc,
+				    post_multipart,
+				    NULL,
+				    0,
+				    verifiable,
+				    downgrade_tls,
+				    credentials,
+				    headers,
+				    fetch_out);
 }
 
 nserror fetch_start_raw(nsurl *url,
@@ -861,10 +872,20 @@ nserror fetch_start_raw(nsurl *url,
 			struct fetch **fetch_out)
 {
 	static const uint8_t empty = 0;
-	return fetch_start_internal(url, referer, callback, p, only_2xx, NULL,
-				    NULL, body != NULL ? body : &empty,
-				    body_len, verifiable, downgrade_tls,
-				    credentials, headers, fetch_out);
+	return fetch_start_internal(url,
+				    referer,
+				    callback,
+				    p,
+				    only_2xx,
+				    NULL,
+				    NULL,
+				    body != NULL ? body : &empty,
+				    body_len,
+				    verifiable,
+				    downgrade_tls,
+				    credentials,
+				    headers,
+				    fetch_out);
 }
 
 bool fetch_get_raw_body(const struct fetch *fetch,

@@ -3953,11 +3953,13 @@ static bool layout_line(struct box *first,
 	switch (css_computed_text_align(first->parent->parent->style)) {
 	case CSS_TEXT_ALIGN_RIGHT:
 	case CSS_TEXT_ALIGN_LIBCSS_RIGHT:
-		x0 = x1 - x;
+		if (x <= x1 - x0)
+			x0 = x1 - x;
 		break;
 	case CSS_TEXT_ALIGN_CENTER:
 	case CSS_TEXT_ALIGN_LIBCSS_CENTER:
-		x0 = (x0 + (x1 - x)) / 2;
+		if (x <= x1 - x0)
+			x0 = (x0 + (x1 - x)) / 2;
 		break;
 	case CSS_TEXT_ALIGN_LEFT:
 	case CSS_TEXT_ALIGN_LIBCSS_LEFT:
@@ -5751,6 +5753,11 @@ static void layout_compute_relative_offset(const css_unit_ctx *unit_len_ctx,
 		containing_block = box->float_container;
 	} else {
 		containing_block = box->parent;
+		while (containing_block->parent != NULL &&
+		       (containing_block->type == BOX_INLINE_CONTAINER ||
+			containing_block->type == BOX_INLINE)) {
+			containing_block = containing_block->parent;
+		}
 	}
 
 	layout_compute_offsets(unit_len_ctx,
