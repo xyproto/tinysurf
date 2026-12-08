@@ -1671,10 +1671,8 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 	if (error != CSS_OK)
 		return error;
 
-	error = compute_absolute_length_pair(style,
-					     &ex_size.data.length,
-					     get_transform,
-					     set_transform);
+	error = compute_absolute_length_pair(
+		style, &ex_size.data.length, get_transform, set_transform);
 	if (error != CSS_OK)
 		return error;
 

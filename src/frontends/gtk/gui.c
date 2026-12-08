@@ -1121,8 +1121,11 @@ static nserror nsgtk_setup(int argc, char **argv, char **respath)
 	/* Search engine sources */
 	resource_filename = NULL;
 	if (nsgtk_config_home != NULL &&
-	    tinysurf_mkpath(&resource_filename, NULL, 2,
-			    nsgtk_config_home, "SearchEngines") == NSERROR_OK &&
+	    tinysurf_mkpath(&resource_filename,
+			    NULL,
+			    2,
+			    nsgtk_config_home,
+			    "SearchEngines") == NSERROR_OK &&
 	    access(resource_filename, R_OK) != 0) {
 		free(resource_filename);
 		resource_filename = NULL;
@@ -1487,8 +1490,9 @@ static gboolean nsgtk_screenshot_quit(gpointer data)
 	if (node == NULL && ++request->attempts < SCREENSHOT_MAX_ATTEMPTS) {
 		g_clear_object(&paintable);
 		request->completed = false;
-		request->timer = g_timeout_add(
-			SCREENSHOT_RETRY_MS, nsgtk_screenshot_quit, request);
+		request->timer = g_timeout_add(SCREENSHOT_RETRY_MS,
+					       nsgtk_screenshot_quit,
+					       request);
 		return G_SOURCE_REMOVE;
 	}
 	if (node == NULL) {

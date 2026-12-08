@@ -442,8 +442,14 @@ svgtiny_parse_rect(dom_element *rect, struct svgtiny_parse_state state)
 	struct svgtiny_parse_internal_operation ops[] = {
 		{state.interned_x, SVGTIOP_LENGTH, &state.viewport_width, &x},
 		{state.interned_y, SVGTIOP_LENGTH, &state.viewport_height, &y},
-		{state.interned_width, SVGTIOP_LENGTH, &state.viewport_width, &width},
-		{state.interned_height, SVGTIOP_LENGTH, &state.viewport_height, &height},
+		{state.interned_width,
+		 SVGTIOP_LENGTH,
+		 &state.viewport_width,
+		 &width},
+		{state.interned_height,
+		 SVGTIOP_LENGTH,
+		 &state.viewport_height,
+		 &height},
 		{NULL, SVGTIOP_NONE, NULL, NULL},
 	};
 

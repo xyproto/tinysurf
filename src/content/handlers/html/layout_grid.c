@@ -1129,7 +1129,8 @@ static void size_tracks(struct grid_axis *axis,
 		if (need > have && flexible > 0) {
 			int extra = (need - have + flexible - 1) / flexible;
 			for (int i = a; i < b; i++) {
-				if (span_track_grows(&axis->defs[i], spans_fr)) {
+				if (span_track_grows(&axis->defs[i],
+						     spans_fr)) {
 					base[i] += extra;
 					limit[i] = max(limit[i], base[i]);
 				}

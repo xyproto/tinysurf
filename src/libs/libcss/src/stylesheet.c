@@ -367,8 +367,9 @@ static css_error css_stylesheet_flush_pending(css_stylesheet *sheet)
 		error = css__parser_parse_chunk(sheet->parser, flat, flat_len);
 		free(flat);
 	} else {
-		error = css__parser_parse_chunk(
-			sheet->parser, sheet->pending, sheet->pending_len);
+		error = css__parser_parse_chunk(sheet->parser,
+						sheet->pending,
+						sheet->pending_len);
 	}
 
 	free(sheet->pending);

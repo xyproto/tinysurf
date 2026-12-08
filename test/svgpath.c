@@ -270,8 +270,12 @@ START_TEST(rectangles_with_missing_or_nonpositive_dimensions_do_not_render)
 	struct svgtiny_diagram *diagram = svgtiny_create();
 
 	ck_assert_ptr_nonnull(diagram);
-	ck_assert_int_eq(svgtiny_parse(diagram, source, sizeof(source) - 1,
-				       "file:///rect.svg", 100, 100),
+	ck_assert_int_eq(svgtiny_parse(diagram,
+				       source,
+				       sizeof(source) - 1,
+				       "file:///rect.svg",
+				       100,
+				       100),
 			 svgtiny_OK);
 	ck_assert_uint_eq(diagram->shape_count, 1);
 	ck_assert_float_eq_tol(diagram->shape[0].path[1], 5, 0.0001f);
@@ -291,8 +295,12 @@ START_TEST(lines_are_open_paths)
 	struct svgtiny_diagram *diagram = svgtiny_create();
 
 	ck_assert_ptr_nonnull(diagram);
-	ck_assert_int_eq(svgtiny_parse(diagram, source, sizeof(source) - 1,
-				       "file:///line.svg", 100, 100),
+	ck_assert_int_eq(svgtiny_parse(diagram,
+				       source,
+				       sizeof(source) - 1,
+				       "file:///line.svg",
+				       100,
+				       100),
 			 svgtiny_OK);
 	ck_assert_uint_eq(diagram->shape_count, 1);
 	ck_assert_uint_eq(diagram->shape[0].path_length, 6);
@@ -321,7 +329,8 @@ int main(void)
 	tcase_add_test(tc, stroke_width_presentation_and_style);
 	tcase_add_test(tc, gradient_stop_colors);
 	tcase_add_test(
-		tc, rectangles_with_missing_or_nonpositive_dimensions_do_not_render);
+		tc,
+		rectangles_with_missing_or_nonpositive_dimensions_do_not_render);
 	tcase_add_test(tc, lines_are_open_paths);
 	tcase_add_loop_test(tc,
 			    viewbox_preserves_aspect_ratio,

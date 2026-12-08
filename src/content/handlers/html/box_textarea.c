@@ -42,8 +42,8 @@
 #include "html/form_internal.h"
 
 
-static void box_textarea_fire_input(struct form_control *gadget,
-				    const char *before)
+static void
+box_textarea_fire_input(struct form_control *gadget, const char *before)
 {
 	dom_node *node = gadget->node;
 	const char *after = gadget->value != NULL ? gadget->value : "";

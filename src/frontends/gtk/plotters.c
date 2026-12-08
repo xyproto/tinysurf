@@ -708,15 +708,16 @@ static nserror nsgtk_plot_layer_end(const struct redraw_context *ctx)
 }
 
 /** GTK plotter table */
-const struct plotter_table nsgtk_plotters = {.clip = nsgtk_plot_clip,
-					     .arc = nsgtk_plot_arc,
-					     .disc = nsgtk_plot_disc,
-					     .line = nsgtk_plot_line,
-					     .rectangle = nsgtk_plot_rectangle,
-					     .polygon = nsgtk_plot_polygon,
-					     .path = nsgtk_plot_path,
-					     .bitmap = nsgtk_plot_bitmap,
-					     .text = nsgtk_plot_text,
-					     .layer_start = nsgtk_plot_layer_start,
-					     .layer_end = nsgtk_plot_layer_end,
-					     .option_knockout = true};
+const struct plotter_table nsgtk_plotters = {
+	.clip = nsgtk_plot_clip,
+	.arc = nsgtk_plot_arc,
+	.disc = nsgtk_plot_disc,
+	.line = nsgtk_plot_line,
+	.rectangle = nsgtk_plot_rectangle,
+	.polygon = nsgtk_plot_polygon,
+	.path = nsgtk_plot_path,
+	.bitmap = nsgtk_plot_bitmap,
+	.text = nsgtk_plot_text,
+	.layer_start = nsgtk_plot_layer_start,
+	.layer_end = nsgtk_plot_layer_end,
+	.option_knockout = true};

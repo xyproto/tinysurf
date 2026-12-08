@@ -97,8 +97,7 @@ static const struct {
 	     {"min(calc(50vw - 20px), max(300px, 350px))", 350},
 	     {"min(50vw - 20px, 500px)", 380},
 	     {"clamp(10px, 50vw - 20px, 500px)", 380},
-	     {"(min-width: 720px) clamp(200px, 50vw, 350px), 20px",
-	      350},
+	     {"(min-width: 720px) clamp(200px, 50vw, 350px), 20px", 350},
 	     {"min(100px,), 50vw", 400},
 	     {"clamp(10px, 20px), 50vw", 400},
 	     {"clamp(10px, 20px, 30px, 40px), 50vw", 400},
@@ -137,15 +136,19 @@ START_TEST(viewport_lengths_preserve_fractional_pixels)
 	fractional_units.viewport_width = INTTOFIX(801);
 	fractional_units.viewport_height = INTTOFIX(603);
 	ck_assert_int_eq(css_select_ctx_create(&ctx), CSS_OK);
-	ck_assert_int_eq(html_image_source_size("100vw", ctx, &fractional_units,
-						&media, 250, &actual), CSS_OK);
+	ck_assert_int_eq(
+		html_image_source_size(
+			"100vw", ctx, &fractional_units, &media, 250, &actual),
+		CSS_OK);
 	ck_assert_float_eq_tol(actual, 801, 0.01);
-	ck_assert(html_image_srcset_select("small 800w, large 802w", actual, 1,
-					   NULL, &candidate));
+	ck_assert(html_image_srcset_select(
+		"small 800w, large 802w", actual, 1, NULL, &candidate));
 	ck_assert_uint_eq(candidate.length, strlen("large"));
 	ck_assert_int_eq(strncmp(candidate.url, "large", candidate.length), 0);
-	ck_assert_int_eq(html_image_source_size("10vb", ctx, &fractional_units,
-						&media, 250, &actual), CSS_OK);
+	ck_assert_int_eq(
+		html_image_source_size(
+			"10vb", ctx, &fractional_units, &media, 250, &actual),
+		CSS_OK);
 	ck_assert_float_eq_tol(actual, 60.3, 0.01);
 	ck_assert_int_eq(css_select_ctx_destroy(ctx), CSS_OK);
 }

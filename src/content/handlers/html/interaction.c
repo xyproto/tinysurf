@@ -1482,10 +1482,10 @@ static nserror mouse_action_drag_none(html_content *html,
 	switch (mas.result.action) {
 	case ACTION_SUBMIT:
 		res = form_request_submit(content_get_url(c),
-				  browser_window_find_target(
-					  bw, mas.gadget.target, mouse),
-				  mas.gadget.control->form,
-				  mas.gadget.control);
+					  browser_window_find_target(
+						  bw, mas.gadget.target, mouse),
+					  mas.gadget.control->form,
+					  mas.gadget.control);
 		break;
 
 	case ACTION_NAVIGATE:

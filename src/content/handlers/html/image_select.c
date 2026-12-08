@@ -187,8 +187,7 @@ static bool image_length(const char *text,
 	if (depth > 16)
 		return false;
 	if (end - p > 5 && end[-1] == ')' &&
-	    (strncasecmp(p, "min(", 4) == 0 ||
-	     strncasecmp(p, "max(", 4) == 0 ||
+	    (strncasecmp(p, "min(", 4) == 0 || strncasecmp(p, "max(", 4) == 0 ||
 	     strncasecmp(p, "clamp(", 6) == 0)) {
 		bool clamp = strncasecmp(p, "clamp(", 6) == 0;
 		bool minimum = strncasecmp(p, "min(", 4) == 0;
@@ -199,7 +198,8 @@ static bool image_length(const char *text,
 
 		for (q = term; q < end; q++) {
 			if (q == end - 1 || (*q == ',' && nesting == 0)) {
-				if (!image_length(term, q, units, &part, depth + 1))
+				if (!image_length(
+					    term, q, units, &part, depth + 1))
 					return false;
 				if (clamp) {
 					if (count >= 3)
@@ -208,8 +208,10 @@ static bool image_length(const char *text,
 				} else if (count == 0) {
 					aggregate = part;
 				} else {
-					aggregate = minimum ? fmin(aggregate, part)
-							    : fmax(aggregate, part);
+					aggregate = minimum ? fmin(aggregate,
+								   part)
+							    : fmax(aggregate,
+								   part);
 				}
 				count++;
 				term = q + 1;
@@ -226,8 +228,8 @@ static bool image_length(const char *text,
 				: aggregate;
 		return true;
 	}
-	if (depth > 0 ||
-	    (end - p > 6 && strncasecmp(p, "calc(", 5) == 0 && end[-1] == ')')) {
+	if (depth > 0 || (end - p > 6 && strncasecmp(p, "calc(", 5) == 0 &&
+			  end[-1] == ')')) {
 		bool calc = end - p > 6 && strncasecmp(p, "calc(", 5) == 0 &&
 			    end[-1] == ')';
 		const char *term = calc ? p + 5 : p;
@@ -256,7 +258,8 @@ static bool image_length(const char *text,
 		}
 		if (calc || has_operator) {
 			if (nesting != 0 ||
-			    !image_length(term, term_end, units, &part, depth + 1))
+			    !image_length(
+				    term, term_end, units, &part, depth + 1))
 				return false;
 			*length = total + sign * part;
 			return isfinite(*length);

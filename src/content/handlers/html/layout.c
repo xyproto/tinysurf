@@ -193,8 +193,9 @@ static void layout_get_object_dimensions(struct box *box,
 
 		if (scaled && (intrinsic_width != 0)) {
 			/* Update height */
-			*height = layout_scale_intrinsic(
-				*width, intrinsic_height, intrinsic_width);
+			*height = layout_scale_intrinsic(*width,
+							 intrinsic_height,
+							 intrinsic_width);
 		}
 
 		scaled = false;
@@ -210,8 +211,9 @@ static void layout_get_object_dimensions(struct box *box,
 
 		if (scaled && (intrinsic_height != 0)) {
 			/* Update width */
-			*width = layout_scale_intrinsic(
-				*height, intrinsic_width, intrinsic_height);
+			*width = layout_scale_intrinsic(*height,
+							intrinsic_width,
+							intrinsic_height);
 		}
 
 	} else if (*width == AUTO) {
@@ -219,8 +221,9 @@ static void layout_get_object_dimensions(struct box *box,
 		 * and ratio of intrinsic dimensions */
 
 		if (intrinsic_height != 0)
-			*width = layout_scale_intrinsic(
-				*height, intrinsic_width, intrinsic_height);
+			*width = layout_scale_intrinsic(*height,
+							intrinsic_width,
+							intrinsic_height);
 		else
 			*width = intrinsic_width;
 
@@ -239,8 +242,9 @@ static void layout_get_object_dimensions(struct box *box,
 			*width = max_width;
 
 		if (intrinsic_width != 0)
-			*height = layout_scale_intrinsic(
-				*width, intrinsic_height, intrinsic_width);
+			*height = layout_scale_intrinsic(*width,
+							 intrinsic_height,
+							 intrinsic_width);
 		else
 			*height = intrinsic_height;
 
@@ -3370,8 +3374,8 @@ static bool layout_line(struct box *first,
 
 
 	for (x = 0, b = first;
-	     b != 0 && (x <= x1 - x0 || (b != first &&
-					 !layout_line_break_before(b)));
+	     b != 0 &&
+	     (x <= x1 - x0 || (b != first && !layout_line_break_before(b)));
 	     b = b->next) {
 		int min_width, max_width, min_height, max_height;
 
@@ -3624,8 +3628,8 @@ static bool layout_line(struct box *first,
 	NSLOG(layout, DEBUG, "x0 %i, x1 %i, x1 - x0 %i", x0, x1, x1 - x0);
 
 	for (x = x_previous = 0, b = first;
-	     b && (x <= x1 - x0 || (b != first &&
-				   !layout_line_break_before(b)));
+	     b &&
+	     (x <= x1 - x0 || (b != first && !layout_line_break_before(b)));
 	     b = b->next) {
 
 		NSLOG(layout, DEBUG, "pass 2: b %p, x %i", b, x);
@@ -5847,22 +5851,20 @@ static void layout_add_transform_offset(const css_unit_ctx *unit_len_ctx,
 		    CSS_TRANSFORM_TRANSLATE) {
 		return;
 	}
-	*x += layout_transform_length(unit_len_ctx,
-				      box,
-				      tx,
-				      txu,
-				      box->border[LEFT].width +
-					      box->padding[LEFT] + box->width +
-					      box->padding[RIGHT] +
-					      box->border[RIGHT].width);
-	*y += layout_transform_length(unit_len_ctx,
-				      box,
-				      ty,
-				      tyu,
-				      box->border[TOP].width +
-					      box->padding[TOP] + box->height +
-					      box->padding[BOTTOM] +
-					      box->border[BOTTOM].width);
+	*x += layout_transform_length(
+		unit_len_ctx,
+		box,
+		tx,
+		txu,
+		box->border[LEFT].width + box->padding[LEFT] + box->width +
+			box->padding[RIGHT] + box->border[RIGHT].width);
+	*y += layout_transform_length(
+		unit_len_ctx,
+		box,
+		ty,
+		tyu,
+		box->border[TOP].width + box->padding[TOP] + box->height +
+			box->padding[BOTTOM] + box->border[BOTTOM].width);
 }
 
 static void layout_position_relative(const css_unit_ctx *unit_len_ctx,

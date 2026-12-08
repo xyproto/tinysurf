@@ -44,14 +44,15 @@ static enum transform_function transform_function_kind(const css_token *token)
 	return TRANSFORM_FN_OTHER;
 }
 
-static bool skip_function_arguments(const parserutils_vector *vector,
-				    int32_t *ctx)
+static bool
+skip_function_arguments(const parserutils_vector *vector, int32_t *ctx)
 {
 	const css_token *token;
 	int depth = 1;
 
 	while ((token = parserutils_vector_iterate(vector, ctx)) != NULL) {
-		if (token->type == CSS_TOKEN_FUNCTION || tokenIsChar(token, '(')) {
+		if (token->type == CSS_TOKEN_FUNCTION ||
+		    tokenIsChar(token, '(')) {
 			depth++;
 		} else if (tokenIsChar(token, ')')) {
 			if (--depth == 0) {
@@ -200,8 +201,9 @@ css_error css__parse_transform(css_language *c,
 	flag = get_css_flag_value(c, token);
 	if (flag != FLAG_VALUE__NONE) {
 		parserutils_vector_iterate(vector, ctx);
-		return css_stylesheet_style_flag_value(
-			result, flag, CSS_PROP_TRANSFORM);
+		return css_stylesheet_style_flag_value(result,
+						       flag,
+						       CSS_PROP_TRANSFORM);
 	}
 
 	if (token->type == CSS_TOKEN_IDENT &&
@@ -245,7 +247,8 @@ css_error css__parse_transform(css_language *c,
 	error = css__stylesheet_style_appendOPV(
 		result, CSS_PROP_TRANSFORM, 0, TRANSFORM_TRANSLATE);
 	if (error == CSS_OK) {
-		error = css__stylesheet_style_vappend(result, 4, tx, txu, ty, tyu);
+		error = css__stylesheet_style_vappend(
+			result, 4, tx, txu, ty, tyu);
 	}
 	if (error != CSS_OK) {
 		*ctx = orig_ctx;

@@ -55,7 +55,10 @@ int main(int argc, char **argv)
 		fprintf(stderr, "unable to create a QuickJS context\n");
 		return 1;
 	}
-	fn = JS_Eval(ctx, src, src_len, "prelude.js",
+	fn = JS_Eval(ctx,
+		     src,
+		     src_len,
+		     "prelude.js",
 		     JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY);
 	if (JS_IsException(fn)) {
 		JSValue exc = JS_GetException(ctx);
@@ -73,7 +76,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "unable to write %s\n", argv[2]);
 		return 1;
 	}
-	fprintf(out, "static const char prelude_bc_version[] = \"%s\";\n",
+	fprintf(out,
+		"static const char prelude_bc_version[] = \"%s\";\n",
 		JS_GetVersion());
 	fprintf(out, "static const size_t prelude_bc_len = %zu;\n", bc_len);
 	fprintf(out, "static const uint8_t prelude_bc[] = {");

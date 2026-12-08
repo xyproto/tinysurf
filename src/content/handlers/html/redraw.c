@@ -1408,13 +1408,13 @@ static bool html_redraw_box_children(const html_content *html,
  */
 
 static bool html_redraw_box_contents(const html_content *html,
-		     struct box *box,
-		     int x_parent,
-		     int y_parent,
-		     const struct rect *clip,
-		     const float scale,
-		     colour current_background_color,
-		     const struct redraw_context *ctx)
+				     struct box *box,
+				     int x_parent,
+				     int y_parent,
+				     const struct rect *clip,
+				     const float scale,
+				     colour current_background_color,
+				     const struct redraw_context *ctx)
 {
 	const struct plotter_table *plot = ctx->plot;
 	int x, y;
@@ -2294,8 +2294,8 @@ static bool html_redraw_defer_box(struct redraw_stacking_context *context,
 
 	if (context->count == context->alloc) {
 		size_t alloc = context->alloc == 0 ? 8 : context->alloc * 2;
-		struct redraw_deferred_box *items =
-			realloc(context->items, alloc * sizeof(*items));
+		struct redraw_deferred_box *items = realloc(
+			context->items, alloc * sizeof(*items));
 		if (items == NULL) {
 			return false;
 		}

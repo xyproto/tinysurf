@@ -6,9 +6,8 @@
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
-css_error css__cascade_transform(uint32_t opv,
-				 css_style *style,
-				 css_select_state *state)
+css_error
+css__cascade_transform(uint32_t opv, css_style *style, css_select_state *state)
 {
 	uint8_t type = CSS_TRANSFORM_INHERIT;
 	css_fixed x = 0, y = 0;
@@ -46,8 +45,8 @@ css_error css__cascade_transform(uint32_t opv,
 	return CSS_OK;
 }
 
-css_error css__set_transform_from_hint(const css_hint *hint,
-				       css_computed_style *style)
+css_error
+css__set_transform_from_hint(const css_hint *hint, css_computed_style *style)
 {
 	return set_transform(style,
 			     hint->status,
@@ -67,8 +66,8 @@ css_error css__initial_transform(css_select_state *state)
 			     CSS_UNIT_PX);
 }
 
-css_error css__copy_transform(const css_computed_style *from,
-			      css_computed_style *to)
+css_error
+css__copy_transform(const css_computed_style *from, css_computed_style *to)
 {
 	css_fixed x = 0, y = 0;
 	css_unit xu = CSS_UNIT_PX, yu = CSS_UNIT_PX;
@@ -87,7 +86,6 @@ css_error css__compose_transform(const css_computed_style *parent,
 	css_unit xu = CSS_UNIT_PX, yu = CSS_UNIT_PX;
 	uint8_t type = get_transform(child, &x, &xu, &y, &yu);
 
-	return css__copy_transform(type == CSS_TRANSFORM_INHERIT ? parent
-								  : child,
-				   result);
+	return css__copy_transform(
+		type == CSS_TRANSFORM_INHERIT ? parent : child, result);
 }

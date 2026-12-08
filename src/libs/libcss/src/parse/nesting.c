@@ -94,9 +94,9 @@ static bool sel_list_add(sel_list *list, const char *s, size_t len)
 		s++;
 		len--;
 	}
-	while (len > 0 && (s[len - 1] == ' ' || s[len - 1] == '\t' ||
-			   s[len - 1] == '\n' || s[len - 1] == '\r' ||
-			   s[len - 1] == '\f')) {
+	while (len > 0 &&
+	       (s[len - 1] == ' ' || s[len - 1] == '\t' || s[len - 1] == '\n' ||
+		s[len - 1] == '\r' || s[len - 1] == '\f')) {
 		len--;
 	}
 	if (len == 0) {
@@ -197,7 +197,8 @@ static bool has_nesting_selector(const char *s)
 	return false;
 }
 
-static void replace_nesting_selector(buf *out, const char *s, const char *parent)
+static void
+replace_nesting_selector(buf *out, const char *s, const char *parent)
 {
 	size_t len = strlen(s), pos = 0, start = 0;
 
@@ -325,9 +326,8 @@ static char scan_prelude(scanner *sc, bool stop_at_close)
 			depth++;
 		} else if ((c == ')' || c == ']') && depth > 0) {
 			depth--;
-		} else if (depth == 0 &&
-			   (c == '{' || c == ';' ||
-			    (stop_at_close && c == '}'))) {
+		} else if (depth == 0 && (c == '{' || c == ';' ||
+					  (stop_at_close && c == '}'))) {
 			return c;
 		}
 		sc->pos++;
@@ -433,17 +433,18 @@ static void parse_style_block(scanner *sc,
 				char c = sc->src[sc->pos];
 
 				if (c == '"' || c == '\'') {
-					sc->pos = skip_string(
-						sc->src, sc->len, sc->pos);
+					sc->pos = skip_string(sc->src,
+							      sc->len,
+							      sc->pos);
 					continue;
 				}
 				if (c == '{' || c == '(' || c == '[') {
 					depth++;
-				} else if ((c == '}' || c == ')' ||
-					    c == ']') &&
+				} else if ((c == '}' || c == ')' || c == ']') &&
 					   depth > 0) {
 					depth--;
-				} else if (depth == 0 && (c == ';' || c == '}')) {
+				} else if (depth == 0 &&
+					   (c == ';' || c == '}')) {
 					break;
 				}
 				sc->pos++;
@@ -470,17 +471,22 @@ static void parse_style_block(scanner *sc,
 				buf inner_rules = {NULL, 0, 0, false};
 				size_t i;
 
-				buf_add(rules, sc->src + start, sc->pos - start);
+				buf_add(rules,
+					sc->src + start,
+					sc->pos - start);
 				buf_str(rules, "{");
 				sc->pos++;
-				parse_style_block(
-					sc, selectors, &inner_decls, &inner_rules);
+				parse_style_block(sc,
+						  selectors,
+						  &inner_decls,
+						  &inner_rules);
 				if (inner_decls.len > 0) {
 					for (i = 0; i < selectors->count; i++) {
 						if (i > 0) {
 							buf_str(rules, ",");
 						}
-						buf_str(rules, selectors->items[i]);
+						buf_str(rules,
+							selectors->items[i]);
 					}
 					buf_str(rules, "{");
 					buf_buf(rules, &inner_decls);

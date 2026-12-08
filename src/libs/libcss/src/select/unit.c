@@ -183,15 +183,14 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 		      const css_unit unit,
 		      void *pw);
 
-static css_fixed
-css_unit__line_height_px(const css_unit_len_measure measure,
-			 const css_computed_style *style,
-			 const css_computed_style *root_style,
-			 const css_fixed font_size_default,
-			 const css_fixed font_size_minimum,
-			 const css_fixed viewport_height,
-			 const css_fixed viewport_width,
-			 void *pw)
+static css_fixed css_unit__line_height_px(const css_unit_len_measure measure,
+					  const css_computed_style *style,
+					  const css_computed_style *root_style,
+					  const css_fixed font_size_default,
+					  const css_fixed font_size_minimum,
+					  const css_fixed viewport_height,
+					  const css_fixed viewport_width,
+					  void *pw)
 {
 	css_fixed font_px = css_unit__font_size_px(style,
 						   font_size_default,

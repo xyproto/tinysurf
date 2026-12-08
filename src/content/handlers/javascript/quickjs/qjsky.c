@@ -1642,7 +1642,8 @@ static bool qjsky_is_document(jsthread *thread, dom_node *node)
 	return doc != NULL && (dom_node *)doc == node;
 }
 
-static bool qjsky_event_reaches_window(dom_event *evt, dom_event_flow_phase phase)
+static bool
+qjsky_event_reaches_window(dom_event *evt, dom_event_flow_phase phase)
 {
 	bool bubbles = false;
 	bool stopped = false;
