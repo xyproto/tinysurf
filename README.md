@@ -36,5 +36,5 @@ if the screenshot cannot be saved or the window is closed before capture.
 
 ### General info
 
-* Version: 1.1.17
+* Version: 1.1.18
 * License: MIT and GPL2, see the `LICENSE` file for more information.
