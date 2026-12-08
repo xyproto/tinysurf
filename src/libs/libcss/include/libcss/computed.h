@@ -209,6 +209,12 @@ uint8_t css_computed_background_size(const css_computed_style *style,
 				     css_fixed *height,
 				     css_unit *height_unit);
 
+uint8_t css_computed_transform(const css_computed_style *style,
+			       css_fixed *x,
+			       css_unit *x_unit,
+			       css_fixed *y,
+			       css_unit *y_unit);
+
 uint8_t css_computed_color(const css_computed_style *style, css_color *color);
 
 uint8_t css_computed_list_style_image(const css_computed_style *style,

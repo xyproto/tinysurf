@@ -169,12 +169,8 @@ static struct html_script *html_process_new_script(html_content *c,
 	nscript = &c->scripts[c->scripts_count];
 	c->scripts_count++;
 
-	nscript->already_started = false;
-	nscript->parser_inserted = false;
+	memset(nscript, 0, sizeof(*nscript));
 	nscript->force_async = true;
-	nscript->ready_exec = false;
-	nscript->async = false;
-	nscript->defer = false;
 
 	nscript->type = type;
 

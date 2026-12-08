@@ -1119,7 +1119,14 @@ static nserror nsgtk_setup(int argc, char **argv, char **respath)
 	}
 
 	/* Search engine sources */
-	resource_filename = filepath_find(respath, "SearchEngines");
+	resource_filename = NULL;
+	if (nsgtk_config_home != NULL &&
+	    tinysurf_mkpath(&resource_filename, NULL, 2,
+			    nsgtk_config_home, "SearchEngines") == NSERROR_OK &&
+	    access(resource_filename, R_OK) != 0) {
+		free(resource_filename);
+		resource_filename = NULL;
+	}
 	res = search_web_init(resource_filename);
 	if (res != NSERROR_OK) {
 		NSLOG(tinysurf,
@@ -1437,9 +1444,15 @@ struct screenshot_request {
 	const char *path;
 	const char *format;
 	GtkWidget *window;
+	guint timer;
+	unsigned int attempts;
 	bool completed;
 	bool success;
 };
+
+#define SCREENSHOT_DELAY_MS 10000
+#define SCREENSHOT_RETRY_MS 100
+#define SCREENSHOT_MAX_ATTEMPTS 50
 
 static gboolean nsgtk_screenshot_quit(gpointer data)
 {
@@ -1471,6 +1484,13 @@ static gboolean nsgtk_screenshot_quit(gpointer data)
 		paintable, GDK_SNAPSHOT(snapshot), width, height);
 	node = gtk_snapshot_free_to_node(snapshot);
 	snapshot = NULL;
+	if (node == NULL && ++request->attempts < SCREENSHOT_MAX_ATTEMPTS) {
+		g_clear_object(&paintable);
+		request->completed = false;
+		request->timer = g_timeout_add(
+			SCREENSHOT_RETRY_MS, nsgtk_screenshot_quit, request);
+		return G_SOURCE_REMOVE;
+	}
 	if (node == NULL) {
 		fprintf(stderr,
 			"Cannot capture screenshot: window has no image\n");
@@ -1560,7 +1580,6 @@ int main(int argc, char **argv)
 	nserror res;
 	char *cache_home = NULL;
 	struct screenshot_request screenshot = {0};
-	guint screenshot_timer = 0;
 	struct tinysurf_table nsgtk_table = {
 		.misc = nsgtk_misc_table,
 		.window = nsgtk_window_table,
@@ -1626,7 +1645,7 @@ int main(int argc, char **argv)
 		}
 		screenshot.window = g_object_ref(
 			GTK_WIDGET(nsgtk_scaffolding_window(scaffold)));
-		screenshot_timer = g_timeout_add(10000,
+		screenshot.timer = g_timeout_add(SCREENSHOT_DELAY_MS,
 						 nsgtk_screenshot_quit,
 						 &screenshot);
 	}
@@ -1634,7 +1653,7 @@ int main(int argc, char **argv)
 
 	if (screenshot.path != NULL) {
 		if (!screenshot.completed) {
-			g_source_remove(screenshot_timer);
+			g_source_remove(screenshot.timer);
 			fprintf(stderr,
 				"Screenshot cancelled before capture\n");
 		}

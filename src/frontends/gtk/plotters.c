@@ -674,6 +674,39 @@ static nserror nsgtk_plot_text(const struct redraw_context *ctx,
 }
 
 
+#define NSGTK_MAX_LAYERS 32
+
+static float nsgtk_layer_alpha[NSGTK_MAX_LAYERS];
+static unsigned int nsgtk_layer_depth;
+static unsigned int nsgtk_layer_overflow;
+
+static nserror
+nsgtk_plot_layer_start(const struct redraw_context *ctx, float alpha)
+{
+	if (nsgtk_layer_depth >= NSGTK_MAX_LAYERS) {
+		nsgtk_layer_overflow++;
+		return NSERROR_OK;
+	}
+	cairo_push_group(current_cr);
+	nsgtk_layer_alpha[nsgtk_layer_depth++] = alpha;
+	return NSERROR_OK;
+}
+
+static nserror nsgtk_plot_layer_end(const struct redraw_context *ctx)
+{
+	if (nsgtk_layer_overflow > 0) {
+		nsgtk_layer_overflow--;
+		return NSERROR_OK;
+	}
+	if (nsgtk_layer_depth == 0) {
+		return NSERROR_OK;
+	}
+	cairo_pop_group_to_source(current_cr);
+	cairo_paint_with_alpha(current_cr,
+			       nsgtk_layer_alpha[--nsgtk_layer_depth]);
+	return NSERROR_OK;
+}
+
 /** GTK plotter table */
 const struct plotter_table nsgtk_plotters = {.clip = nsgtk_plot_clip,
 					     .arc = nsgtk_plot_arc,
@@ -684,4 +717,6 @@ const struct plotter_table nsgtk_plotters = {.clip = nsgtk_plot_clip,
 					     .path = nsgtk_plot_path,
 					     .bitmap = nsgtk_plot_bitmap,
 					     .text = nsgtk_plot_text,
+					     .layer_start = nsgtk_plot_layer_start,
+					     .layer_end = nsgtk_plot_layer_end,
 					     .option_knockout = true};

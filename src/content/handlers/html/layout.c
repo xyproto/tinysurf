@@ -553,6 +553,42 @@ static bool box_has_percentage_width(const struct box *b)
 	       unit == CSS_UNIT_PCT;
 }
 
+static bool layout_box_is_atomic_inline(const struct box *b)
+{
+	return b->type == BOX_INLINE_BLOCK || b->type == BOX_INLINE_FLEX ||
+	       lh__box_is_replace(b);
+}
+
+static bool layout_box_white_space_wraps(const struct box *b)
+{
+	enum css_white_space_e ws;
+
+	if (b->style == NULL) {
+		return true;
+	}
+	ws = css_computed_white_space(b->style);
+	return ws != CSS_WHITE_SPACE_NOWRAP && ws != CSS_WHITE_SPACE_PRE;
+}
+
+static bool layout_line_break_before(const struct box *b)
+{
+	const struct box *p = b->prev;
+
+	if (p == NULL || b->type == BOX_BR || p->type == BOX_BR ||
+	    lh__box_is_float_box(b) || lh__box_is_float_box(p) ||
+	    !lh__box_is_inline_flow(b) || !lh__box_is_inline_flow(p) ||
+	    layout_box_is_atomic_inline(b) || layout_box_is_atomic_inline(p)) {
+		return true;
+	}
+	if (p->type == BOX_INLINE) {
+		return false;
+	}
+	if (p->type == BOX_TEXT || p->type == BOX_INLINE_END) {
+		return p->space != 0 && layout_box_white_space_wraps(p);
+	}
+	return true;
+}
+
 /**
  * Calculate minimum and maximum width of a line.
  *
@@ -574,6 +610,7 @@ static struct box *layout_minmax_line(struct box *first,
 				      const html_content *content)
 {
 	int min = 0, max = 0, width, height, fixed;
+	int run = 0;
 	float frac;
 	size_t i, j;
 	struct box *b;
@@ -586,10 +623,7 @@ static struct box *layout_minmax_line(struct box *first,
 	assert(first->parent->parent->style);
 
 	block = first->parent->parent;
-	no_wrap = (css_computed_white_space(block->style) ==
-			   CSS_WHITE_SPACE_NOWRAP ||
-		   css_computed_white_space(block->style) ==
-			   CSS_WHITE_SPACE_PRE);
+	no_wrap = !layout_box_white_space_wraps(block);
 
 	*line_has_height = false;
 
@@ -608,6 +642,10 @@ static struct box *layout_minmax_line(struct box *first,
 		if (b->type == BOX_BR) {
 			b = b->next;
 			break;
+		}
+
+		if (layout_line_break_before(b)) {
+			run = 0;
 		}
 
 		if (lh__box_is_float_box(b)) {
@@ -664,8 +702,10 @@ static struct box *layout_minmax_line(struct box *first,
 						    true,
 						    &fixed,
 						    &frac);
-			if (0 < fixed)
+			if (0 < fixed) {
 				max += fixed;
+				run += fixed;
+			}
 			*line_has_height = true;
 			/* \todo  update min width, consider fractional extra */
 		} else if (b->type == BOX_INLINE_END) {
@@ -678,8 +718,12 @@ static struct box *layout_minmax_line(struct box *first,
 					    true,
 					    &fixed,
 					    &frac);
-			if (0 < fixed)
+			if (0 < fixed) {
 				max += fixed;
+				run += fixed;
+				if (min < run)
+					min = run;
+			}
 
 			if (b->next) {
 				if (b->space == UNKNOWN_WIDTH) {
@@ -699,10 +743,7 @@ static struct box *layout_minmax_line(struct box *first,
 			if (!b->text)
 				continue;
 
-			no_wrap_box = (css_computed_white_space(b->style) ==
-					       CSS_WHITE_SPACE_NOWRAP ||
-				       css_computed_white_space(b->style) ==
-					       CSS_WHITE_SPACE_PRE);
+			no_wrap_box = !layout_box_white_space_wraps(b);
 
 			if (b->width == UNKNOWN_WIDTH) {
 				/** \todo handle errors */
@@ -760,8 +801,9 @@ static struct box *layout_minmax_line(struct box *first,
 			} else if (no_wrap_box) {
 				/* This inline box can't be wrapped,
 				 * for min, consider box's width */
-				if (min < b->width)
-					min = b->width;
+				run += b->width;
+				if (min < run)
+					min = run;
 
 			} else if (b->parent->flags & NEED_MIN) {
 				/* If we care what the minimum width is,
@@ -774,12 +816,20 @@ static struct box *layout_minmax_line(struct box *first,
 						    b->text[j] != ' ';
 					     j++)
 						;
-					font_func->width(&fstyle,
-							 b->text + i,
-							 j - i,
-							 &width);
+					if (i == 0 && j == b->length) {
+						width = b->width;
+					} else {
+						font_func->width(&fstyle,
+								 b->text + i,
+								 j - i,
+								 &width);
+					}
+					if (i == 0) {
+						width += run;
+					}
 					if (min < width)
 						min = width;
+					run = width;
 					i = j + 1;
 				} while (j != b->length);
 			}
@@ -3127,6 +3177,107 @@ line_height(const css_unit_ctx *unit_len_ctx, const css_computed_style *style)
  * \param  content  memory pool for any new boxes
  * \return  true on success, false on memory exhaustion
  */
+static bool layout_line_box_skipped(const struct box *b)
+{
+	return lh__box_is_float_box(b) ||
+	       (b->type == BOX_INLINE_BLOCK &&
+		(css_computed_position(b->style) == CSS_POSITION_ABSOLUTE ||
+		 css_computed_position(b->style) == CSS_POSITION_FIXED));
+}
+
+static int layout_line_box_end(const struct box *first, const struct box *b)
+{
+	while (b != NULL && layout_line_box_skipped(b)) {
+		if (b == first) {
+			return 0;
+		}
+		b = b->prev;
+	}
+	if (b == NULL) {
+		return 0;
+	}
+	if ((b->type == BOX_INLINE && !b->inline_end) ||
+	    b->type == BOX_INLINE_BLOCK || b->type == BOX_INLINE_FLEX) {
+		return b->x + b->padding[LEFT] + b->width + b->padding[RIGHT] +
+		       b->border[RIGHT].width + b->margin[RIGHT];
+	}
+	if (b->type == BOX_INLINE) {
+		return b->x + b->padding[LEFT] + b->width;
+	}
+	if (b->type == BOX_INLINE_END) {
+		return b->x + b->padding[RIGHT] + b->border[RIGHT].width +
+		       b->margin[RIGHT];
+	}
+	return b->x + b->width;
+}
+
+static bool layout_line_backtrack(html_content *content,
+				  struct box *first,
+				  struct box *split_box,
+				  int available,
+				  struct box **next,
+				  int *x_out,
+				  bool *found)
+{
+	const struct gui_layout_table *font_func = content->font_func;
+	plot_font_style_t fstyle;
+	struct box *c;
+	size_t split;
+	int w;
+
+	*found = false;
+	for (c = split_box;; c = c->prev) {
+		if (c != split_box && c->type == BOX_TEXT && c->text &&
+		    !lh__box_is_replace(c) && layout_box_white_space_wraps(c) &&
+		    c->length > 0 && memchr(c->text, ' ', c->length) != NULL) {
+			font_plot_style_from_css(&content->unit_len_ctx,
+						 c->style,
+						 &fstyle);
+			split = 0;
+			font_func->split(&fstyle,
+					 c->text,
+					 c->length,
+					 available - c->x,
+					 &split,
+					 &w);
+			if (split >= c->length) {
+				split = c->length;
+				while (split > 0 && c->text[split - 1] != ' ')
+					split--;
+				while (split > 0 && c->text[split - 1] == ' ')
+					split--;
+				if (split > 0)
+					font_func->width(
+						&fstyle, c->text, split, &w);
+			}
+			if (split > 0 && split < c->length &&
+			    c->x + w <= available) {
+				if (!layout_text_box_split(
+					    content, &fstyle, c, split, w)) {
+					return false;
+				}
+				*next = c->next;
+				*x_out = c->x + w;
+				*found = true;
+				return true;
+			}
+		}
+		if (c == first) {
+			return true;
+		}
+		if (layout_line_break_before(c)) {
+			if (layout_line_box_skipped(c)) {
+				*next = c->next;
+			} else {
+				*next = c;
+			}
+			*x_out = layout_line_box_end(first, c->prev);
+			*found = true;
+			return true;
+		}
+	}
+}
+
 static bool layout_line(struct box *first,
 			int *width,
 			int *y,
@@ -3201,7 +3352,10 @@ static bool layout_line(struct box *first,
 	NSLOG(layout, DEBUG, "x0 %i, x1 %i, x1 - x0 %i", x0, x1, x1 - x0);
 
 
-	for (x = 0, b = first; x <= x1 - x0 && b != 0; b = b->next) {
+	for (x = 0, b = first;
+	     b != 0 && (x <= x1 - x0 || (b != first &&
+					 !layout_line_break_before(b)));
+	     b = b->next) {
 		int min_width, max_width, min_height, max_height;
 
 		assert(lh__box_is_inline_content(b));
@@ -3452,7 +3606,10 @@ static bool layout_line(struct box *first,
 
 	NSLOG(layout, DEBUG, "x0 %i, x1 %i, x1 - x0 %i", x0, x1, x1 - x0);
 
-	for (x = x_previous = 0, b = first; x <= x1 - x0 && b; b = b->next) {
+	for (x = x_previous = 0, b = first;
+	     b && (x <= x1 - x0 || (b != first &&
+				   !layout_line_break_before(b)));
+	     b = b->next) {
 
 		NSLOG(layout, DEBUG, "pass 2: b %p, x %i", b, x);
 
@@ -3468,23 +3625,14 @@ static bool layout_line(struct box *first,
 			x += space_after;
 			b->x = x;
 
-			if ((b->type == BOX_INLINE && !b->inline_end) ||
+			if (b->type == BOX_INLINE ||
 			    b->type == BOX_INLINE_BLOCK ||
 			    b->type == BOX_INLINE_FLEX) {
 				b->x += b->margin[LEFT] + b->border[LEFT].width;
-				x = b->x + b->padding[LEFT] + b->width +
-				    b->padding[RIGHT] + b->border[RIGHT].width +
-				    b->margin[RIGHT];
-			} else if (b->type == BOX_INLINE) {
-				b->x += b->margin[LEFT] + b->border[LEFT].width;
-				x = b->x + b->padding[LEFT] + b->width;
 			} else if (b->type == BOX_INLINE_END) {
 				b->height = b->inline_end->height;
-				x += b->padding[RIGHT] +
-				     b->border[RIGHT].width + b->margin[RIGHT];
-			} else {
-				x += b->width;
 			}
+			x = layout_line_box_end(first, b);
 
 			space_before = space_after;
 			if (b->object || b->flags & REPLACE_DIM ||
@@ -3633,10 +3781,8 @@ static bool layout_line(struct box *first,
 		/* the last box went over the end */
 		size_t split = 0;
 		int w;
-		bool no_wrap = css_computed_white_space(split_box->style) ==
-				       CSS_WHITE_SPACE_NOWRAP ||
-			       css_computed_white_space(split_box->style) ==
-				       CSS_WHITE_SPACE_PRE;
+		bool no_fit, found;
+		bool no_wrap = !layout_box_white_space_wraps(split_box);
 
 		x = x_previous;
 
@@ -3678,8 +3824,25 @@ static bool layout_line(struct box *first,
 		      right,
 		      inline_count);
 
-		if ((split == 0 || x1 - x0 <= x + space_before + w) && !left &&
-		    !right && inline_count == 1) {
+		no_fit = split == 0 || x1 - x0 <= x + space_before + w;
+		found = false;
+		if (no_fit) {
+			if (!layout_line_backtrack(content,
+						   first,
+						   split_box,
+						   x1 - x0,
+						   &b,
+						   &x,
+						   &found))
+				return false;
+			if (!found)
+				x = x_previous;
+		}
+
+		if (no_fit && found) {
+			NSLOG(layout, DEBUG, "breaking at earlier opportunity");
+
+		} else if (no_fit && !left && !right) {
 			/* first word of box doesn't fit, but no floats and
 			 * first box on line so force in */
 			if (split == 0 || split == split_box->length) {
@@ -3700,8 +3863,7 @@ static bool layout_line(struct box *first,
 
 			NSLOG(layout, DEBUG, "forcing");
 
-		} else if ((split == 0 || x1 - x0 <= x + space_before + w) &&
-			   inline_count == 1) {
+		} else if (no_fit) {
 			/* first word of first box doesn't fit, but a float is
 			 * taking some of the width so move below it */
 			assert(left || right);
@@ -3729,16 +3891,13 @@ static bool layout_line(struct box *first,
 			if (used_height < 0)
 				used_height = 0;
 
-			b = split_box;
+			b = first;
+			for (d = first; d != split_box; d = d->next) {
+				if (lh__box_is_float_box(d))
+					b = d->next;
+			}
 
 			NSLOG(layout, DEBUG, "moving below float");
-
-		} else if (split == 0 || x1 - x0 <= x + space_before + w) {
-			/* first word of box doesn't fit so leave box for next
-			 * line */
-			b = split_box;
-
-			NSLOG(layout, DEBUG, "leaving for next line");
 
 		} else {
 			/* fit as many words as possible */
@@ -5641,6 +5800,54 @@ static void layout_compute_relative_offset(const css_unit_ctx *unit_len_ctx,
  *               between current box, "root", and the block formatting context
  *               box, "fp", for float children of "root"
  */
+static int layout_transform_length(const css_unit_ctx *unit_len_ctx,
+				   const struct box *box,
+				   css_fixed value,
+				   css_unit unit,
+				   int reference)
+{
+	if (value == 0) {
+		return 0;
+	}
+	if (unit == CSS_UNIT_PCT) {
+		return FPCT_OF_INT_TOINT(value, reference);
+	}
+	return FIXTOINT(
+		css_unit_len2device_px(box->style, unit_len_ctx, value, unit));
+}
+
+static void layout_add_transform_offset(const css_unit_ctx *unit_len_ctx,
+					const struct box *box,
+					int *x,
+					int *y)
+{
+	css_fixed tx, ty;
+	css_unit txu, tyu;
+
+	if (box->style == NULL || box->type == BOX_INLINE ||
+	    box->type == BOX_INLINE_END || box->type == BOX_TEXT ||
+	    css_computed_transform(box->style, &tx, &txu, &ty, &tyu) !=
+		    CSS_TRANSFORM_TRANSLATE) {
+		return;
+	}
+	*x += layout_transform_length(unit_len_ctx,
+				      box,
+				      tx,
+				      txu,
+				      box->border[LEFT].width +
+					      box->padding[LEFT] + box->width +
+					      box->padding[RIGHT] +
+					      box->border[RIGHT].width);
+	*y += layout_transform_length(unit_len_ctx,
+				      box,
+				      ty,
+				      tyu,
+				      box->border[TOP].width +
+					      box->padding[TOP] + box->height +
+					      box->padding[BOTTOM] +
+					      box->border[BOTTOM].width);
+}
+
 static void layout_position_relative(const css_unit_ctx *unit_len_ctx,
 				     struct box *root,
 				     struct box *fp,
@@ -5673,6 +5880,7 @@ static void layout_position_relative(const css_unit_ctx *unit_len_ctx,
 				unit_len_ctx, box, &x, &y);
 		else
 			x = y = 0;
+		layout_add_transform_offset(unit_len_ctx, box, &x, &y);
 
 		/* Adjust float coordinates.
 		 * (note float x and y are relative to their block formatting
@@ -5707,10 +5915,7 @@ static void layout_position_relative(const css_unit_ctx *unit_len_ctx,
 		/* recurse first */
 		layout_position_relative(unit_len_ctx, box, fn, fnx, fny);
 
-		/* Ignore things we're not interested in. */
-		if (!box->style ||
-		    (box->style && css_computed_position(box->style) !=
-					   CSS_POSITION_RELATIVE))
+		if (x == 0 && y == 0)
 			continue;
 
 		box->x += x;

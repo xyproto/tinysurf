@@ -1407,7 +1407,7 @@ static bool html_redraw_box_children(const html_content *html,
  * x, y, clip_[xy][01] are in target coordinates.
  */
 
-bool html_redraw_box(const html_content *html,
+static bool html_redraw_box_contents(const html_content *html,
 		     struct box *box,
 		     int x_parent,
 		     int y_parent,
@@ -1434,15 +1434,6 @@ bool html_redraw_box(const html_content *html,
 
 	if (html_redraw_printing && (box->flags & PRINTED))
 		return true;
-
-	if (box->style != NULL) {
-		css_fixed opacity;
-		if (css_computed_opacity(box->style, &opacity) ==
-			    CSS_OPACITY_SET &&
-		    opacity <= 0) {
-			return true;
-		}
-	}
 
 	if (box->style != NULL) {
 		overflow_x = css_computed_overflow_x(box->style);
@@ -2258,6 +2249,183 @@ bool html_redraw_box(const html_content *html,
 		(ctx->plot->group_end(ctx) == NSERROR_OK));
 }
 
+struct redraw_deferred_box {
+	struct box *box;
+	int x_parent;
+	int y_parent;
+	struct rect clip;
+	float scale;
+	colour background;
+	int32_t z_index;
+	size_t order;
+};
+
+struct redraw_stacking_context {
+	struct redraw_deferred_box *items;
+	size_t count;
+	size_t alloc;
+	const struct box *painting;
+};
+
+static struct redraw_stacking_context *redraw_stacking;
+
+static bool html_redraw_box_positioned(const struct box *box, int32_t *z_index)
+{
+	if (box->style == NULL ||
+	    css_computed_position(box->style) == CSS_POSITION_STATIC) {
+		return false;
+	}
+	if (css_computed_z_index(box->style, z_index) != CSS_Z_INDEX_SET) {
+		*z_index = 0;
+	}
+	return true;
+}
+
+static bool html_redraw_defer_box(struct redraw_stacking_context *context,
+				  struct box *box,
+				  int x_parent,
+				  int y_parent,
+				  const struct rect *clip,
+				  float scale,
+				  colour background,
+				  int32_t z_index)
+{
+	struct redraw_deferred_box *item;
+
+	if (context->count == context->alloc) {
+		size_t alloc = context->alloc == 0 ? 8 : context->alloc * 2;
+		struct redraw_deferred_box *items =
+			realloc(context->items, alloc * sizeof(*items));
+		if (items == NULL) {
+			return false;
+		}
+		context->items = items;
+		context->alloc = alloc;
+	}
+	item = &context->items[context->count];
+	item->box = box;
+	item->x_parent = x_parent;
+	item->y_parent = y_parent;
+	item->clip = *clip;
+	item->scale = scale;
+	item->background = background;
+	item->z_index = z_index;
+	item->order = context->count++;
+	return true;
+}
+
+static int html_redraw_deferred_compare(const void *a, const void *b)
+{
+	const struct redraw_deferred_box *da = a;
+	const struct redraw_deferred_box *db = b;
+
+	if (da->z_index != db->z_index) {
+		return da->z_index < db->z_index ? -1 : 1;
+	}
+	return da->order < db->order ? -1 : (da->order > db->order);
+}
+
+static bool html_redraw_deferred(const html_content *html,
+				 struct redraw_stacking_context *context,
+				 const struct redraw_context *ctx)
+{
+	bool result = true;
+	size_t i;
+
+	if (context->count > 1) {
+		qsort(context->items,
+		      context->count,
+		      sizeof(*context->items),
+		      html_redraw_deferred_compare);
+	}
+	for (i = 0; i < context->count; i++) {
+		const struct redraw_deferred_box *item = &context->items[i];
+
+		context->painting = item->box;
+		result &= html_redraw_box(html,
+					  item->box,
+					  item->x_parent,
+					  item->y_parent,
+					  &item->clip,
+					  item->scale,
+					  item->background,
+					  ctx);
+	}
+	context->painting = NULL;
+	return result;
+}
+
+bool html_redraw_box(const html_content *html,
+		     struct box *box,
+		     int x_parent,
+		     int y_parent,
+		     const struct rect *clip,
+		     const float scale,
+		     colour current_background_color,
+		     const struct redraw_context *ctx)
+{
+	const struct plotter_table *plot = ctx->plot;
+	struct redraw_stacking_context context = {NULL, 0, 0, NULL};
+	struct redraw_stacking_context *parent_context = redraw_stacking;
+	css_fixed opacity;
+	int32_t z_index = 0;
+	bool positioned;
+	bool layer = false;
+	bool root;
+	bool result;
+
+	if (box->style != NULL &&
+	    css_computed_opacity(box->style, &opacity) == CSS_OPACITY_SET &&
+	    opacity <= 0) {
+		return true;
+	}
+
+	positioned = html_redraw_box_positioned(box, &z_index);
+	if (positioned && z_index >= 0 && parent_context != NULL &&
+	    parent_context->painting != box &&
+	    html_redraw_defer_box(parent_context,
+				  box,
+				  x_parent,
+				  y_parent,
+				  clip,
+				  scale,
+				  current_background_color,
+				  z_index)) {
+		return true;
+	}
+
+	if (box->style != NULL &&
+	    css_computed_opacity(box->style, &opacity) == CSS_OPACITY_SET &&
+	    opacity < F_1 && plot->layer_start != NULL &&
+	    plot->layer_end != NULL &&
+	    plot->layer_start(ctx, FIXTOFLT(opacity)) == NSERROR_OK) {
+		layer = true;
+	}
+
+	root = parent_context == NULL || positioned || layer;
+	if (root) {
+		redraw_stacking = &context;
+	}
+	result = html_redraw_box_contents(html,
+					  box,
+					  x_parent,
+					  y_parent,
+					  clip,
+					  scale,
+					  current_background_color,
+					  ctx);
+	if (root) {
+		result &= html_redraw_deferred(html, &context, ctx);
+		redraw_stacking = parent_context;
+		free(context.items);
+	}
+
+	if (layer) {
+		plot->layer_end(ctx);
+	}
+	return result;
+}
+
 /**
  * Draw a CONTENT_HTML using the current set of plotters (plot).
  *
@@ -2312,6 +2480,9 @@ bool html_redraw(struct content *c,
 		result &= (ctx->plot->rectangle(ctx, &pstyle_fill_bg, clip) ==
 			   NSERROR_OK);
 
+		struct redraw_stacking_context *outer = redraw_stacking;
+
+		redraw_stacking = NULL;
 		result &= html_redraw_box(html,
 					  box,
 					  data->x,
@@ -2320,6 +2491,7 @@ bool html_redraw(struct content *c,
 					  data->scale,
 					  pstyle_fill_bg.fill_colour,
 					  ctx);
+		redraw_stacking = outer;
 	}
 
 	if (select) {

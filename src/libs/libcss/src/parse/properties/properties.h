@@ -135,6 +135,10 @@ css_error css__parse_background_repeat(css_language *c,
 				       const parserutils_vector *vector,
 				       int32_t *ctx,
 				       css_style *result);
+css_error css__parse_transform(css_language *c,
+			       const parserutils_vector *vector,
+			       int32_t *ctx,
+			       css_style *result);
 css_error css__parse_background_size(css_language *c,
 				     const parserutils_vector *vector,
 				     int32_t *ctx,

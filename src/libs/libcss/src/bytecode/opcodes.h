@@ -98,6 +98,11 @@ enum op_background_size {
 	BACKGROUND_SIZE_SET = 0x0080
 };
 
+enum op_transform {
+	TRANSFORM_NONE = 0x0000,
+	TRANSFORM_TRANSLATE = 0x0080
+};
+
 enum op_border_collapse {
 	BORDER_COLLAPSE_SEPARATE = 0x0000,
 	BORDER_COLLAPSE_COLLAPSE = 0x0001

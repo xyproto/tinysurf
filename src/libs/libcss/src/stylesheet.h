@@ -214,6 +214,10 @@ struct css_stylesheet {
 
 	bool inline_style; /**< Is an inline style */
 
+	uint8_t *pending;
+	size_t pending_len;
+	size_t pending_alloc;
+
 	size_t size; /**< Size, in bytes */
 
 	css_import_notification_fn import; /**< Import notification function */

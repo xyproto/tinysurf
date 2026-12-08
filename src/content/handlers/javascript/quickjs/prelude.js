@@ -7440,8 +7440,40 @@
         var label = abs === 1 ? unit : unit + "s";
         return value < 0 || Object.is(value, -0) ? abs + " " + label + " ago" : "in " + abs + " " + label;
     });
+    function ListFormat(locale, options) {
+        if (!(this instanceof ListFormat)) {
+            return new ListFormat(locale, options);
+        }
+        this.locale = locale === undefined ? "en-US" : [].concat(locale)[0] || "en-US";
+        this.options = options || {};
+    }
+    define(ListFormat.prototype, "format", function (list) {
+        var items = Array.from(list || [], String);
+        var word = this.options.type === "disjunction" ? "or" : "and";
+        if (this.options.type === "unit") {
+            return items.join(", ");
+        }
+        if (items.length < 3) {
+            return items.join(" " + word + " ");
+        }
+        return items.slice(0, -1).join(", ") + ", " + word + " " + items[items.length - 1];
+    });
+    define(ListFormat.prototype, "formatToParts", function (list) {
+        return [{type: "literal", value: this.format(list)}];
+    });
+    [NumberFormat, DateTimeFormat, Collator, PluralRules, RelativeTimeFormat, ListFormat].forEach(function (ctor) {
+        define(ctor, "supportedLocalesOf", function (locales) {
+            return locales === undefined ? [] : [].concat(locales).map(String);
+        });
+        if (typeof ctor.prototype.resolvedOptions !== "function") {
+            define(ctor.prototype, "resolvedOptions", function () {
+                return Object.assign({locale: this.locale || "en-US"}, this._options || this.options || {});
+            });
+        }
+    });
     if (typeof global.Intl === "undefined") {
         var intl = {};
+        define(intl, "ListFormat", ListFormat);
         define(intl, "NumberFormat", NumberFormat);
         define(intl, "DateTimeFormat", DateTimeFormat);
         define(intl, "Collator", Collator);

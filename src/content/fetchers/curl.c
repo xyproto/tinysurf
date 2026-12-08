@@ -2125,9 +2125,9 @@ nserror fetch_curl_register(void)
 	SETOPT(CURLOPT_ERRORBUFFER, fetch_error_buffer);
 	SETOPT(CURLOPT_DEBUGFUNCTION, fetch_curl_debug);
 	if (nsoption_bool(suppress_curl_debug)) {
-		SETOPT(CURLOPT_VERBOSE, 0);
+		SETOPT(CURLOPT_VERBOSE, 0L);
 	} else {
-		SETOPT(CURLOPT_VERBOSE, 1);
+		SETOPT(CURLOPT_VERBOSE, 1L);
 	}
 
 	/* Currently we explode if curl uses HTTP2, so force 1.1. */

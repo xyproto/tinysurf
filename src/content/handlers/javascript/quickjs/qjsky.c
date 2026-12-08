@@ -64,6 +64,7 @@
 #include "quickjs/private.h"
 #include "quickjs/prototype.h"
 #include "quickjs/prelude.js.inc"
+#include "quickjs/prelude.bc.inc"
 
 #include "javascript/quickjs/geometry.h"
 #include "javascript/quickjs/mutation.h"
@@ -436,6 +437,70 @@ qjsky_eval(JSContext *ctx, const char *src, size_t len, const char *name)
 	ret = JS_Eval(ctx, buf, len, name, JS_EVAL_TYPE_GLOBAL);
 	free(buf);
 	return ret;
+}
+
+static const uint8_t *qjsky_prelude_bc;
+static size_t qjsky_prelude_bc_len;
+static uint8_t *qjsky_prelude_bc_owned;
+
+static JSValue qjsky_eval_prelude(JSContext *ctx)
+{
+	JSValue fn;
+	uint8_t *bc;
+	size_t bc_len;
+	char *src;
+
+	if (qjsky_prelude_bc == NULL && prelude_bc_len > 0 &&
+	    strcmp(prelude_bc_version, JS_GetVersion()) == 0) {
+		qjsky_prelude_bc = prelude_bc;
+		qjsky_prelude_bc_len = prelude_bc_len;
+	}
+	if (qjsky_prelude_bc != NULL) {
+		fn = JS_ReadObject(ctx,
+				   qjsky_prelude_bc,
+				   qjsky_prelude_bc_len,
+				   JS_READ_OBJ_BYTECODE);
+		if (!JS_IsException(fn)) {
+			return JS_EvalFunction(ctx, fn);
+		}
+		JS_FreeValue(ctx, JS_GetException(ctx));
+		NSLOG(qjsky, WARNING, "Discarding unreadable prelude bytecode");
+		free(qjsky_prelude_bc_owned);
+		qjsky_prelude_bc_owned = NULL;
+		qjsky_prelude_bc = NULL;
+		qjsky_prelude_bc_len = 0;
+		return qjsky_eval(ctx,
+				  (const char *)prelude_js,
+				  prelude_js_len,
+				  "prelude.js");
+	}
+
+	src = malloc(prelude_js_len + 1);
+	if (src == NULL) {
+		return JS_ThrowOutOfMemory(ctx);
+	}
+	memcpy(src, prelude_js, prelude_js_len);
+	src[prelude_js_len] = '\0';
+	fn = JS_Eval(ctx,
+		     src,
+		     prelude_js_len,
+		     "prelude.js",
+		     JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY);
+	free(src);
+	if (JS_IsException(fn)) {
+		return fn;
+	}
+	bc = JS_WriteObject(ctx, &bc_len, fn, JS_WRITE_OBJ_BYTECODE);
+	if (bc != NULL) {
+		qjsky_prelude_bc_owned = malloc(bc_len);
+		if (qjsky_prelude_bc_owned != NULL) {
+			memcpy(qjsky_prelude_bc_owned, bc, bc_len);
+			qjsky_prelude_bc = qjsky_prelude_bc_owned;
+			qjsky_prelude_bc_len = bc_len;
+		}
+		js_free(ctx, bc);
+	}
+	return JS_EvalFunction(ctx, fn);
 }
 
 void *qjsky_global_private(JSContext *ctx)
@@ -5390,8 +5455,7 @@ js_newthread(jsheap *heap, void *win_priv, void *doc_priv, jsthread **thread)
 	qjsky_window___init(ctx, ret->window_priv, win_priv, doc_priv);
 
 	qjsky_reset_timeout(ctx);
-	prelude = qjsky_eval(
-		ctx, (const char *)prelude_js, prelude_js_len, "prelude.js");
+	prelude = qjsky_eval_prelude(ctx);
 	if (JS_IsException(prelude)) {
 		qjsky_dump_error(ctx);
 		NSLOG(qjsky,

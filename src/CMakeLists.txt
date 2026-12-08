@@ -268,6 +268,22 @@ if(TINYSURF_USE_QUICKJS)
       ${CMAKE_CURRENT_SOURCE_DIR}/tools/bin2c.cmake
     VERBATIM)
 
+  if(CMAKE_CROSSCOMPILING)
+    file(WRITE ${QUICKJS_GEN}/prelude.bc.inc.tmp
+      "static const char prelude_bc_version[] = \"\";\nstatic const size_t prelude_bc_len = 0;\nstatic const uint8_t prelude_bc[] = {0};\n")
+    file(COPY_FILE ${QUICKJS_GEN}/prelude.bc.inc.tmp ${QUICKJS_GEN}/prelude.bc.inc ONLY_IF_DIFFERENT)
+    file(REMOVE ${QUICKJS_GEN}/prelude.bc.inc.tmp)
+  else()
+    add_executable(tinysurf-prelude-bytecode tools/prelude-bytecode.c)
+    target_link_libraries(tinysurf-prelude-bytecode PRIVATE qjs)
+    add_custom_command(
+      OUTPUT ${QUICKJS_GEN}/prelude.bc.inc
+      COMMAND tinysurf-prelude-bytecode ${JAVASCRIPT_DIR}/quickjs/prelude.js
+        ${QUICKJS_GEN}/prelude.bc.inc
+      DEPENDS tinysurf-prelude-bytecode ${JAVASCRIPT_DIR}/quickjs/prelude.js
+      VERBATIM)
+  endif()
+
   set(TINYSURF_JAVASCRIPT_SOURCES
     content/handlers/javascript/content.c
     content/handlers/javascript/quickjs/qjsky.c
@@ -276,6 +292,7 @@ if(TINYSURF_USE_QUICKJS)
     content/handlers/javascript/quickjs/urlutils.c
     content/handlers/javascript/fetcher.c
     ${QUICKJS_GEN}/prelude.js.inc
+    ${QUICKJS_GEN}/prelude.bc.inc
     ${nsgenbind_sources})
 else()
   set(TINYSURF_JAVASCRIPT_SOURCES
@@ -284,7 +301,11 @@ else()
 endif()
 
 set(GTK_RES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res)
-if(WIN32)
+set(TINYSURF_RESOLVE_RESOURCES OFF)
+if(WIN32 OR NOT IS_SYMLINK "${GTK_RES_DIR}/default.css")
+  set(TINYSURF_RESOLVE_RESOURCES ON)
+endif()
+if(TINYSURF_RESOLVE_RESOURCES)
   function(tinysurf_copy_resource source destination)
     if(source STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/frontends/gtk/res/Messages")
       return()
@@ -356,7 +377,7 @@ add_custom_command(
   DEPENDS ${MESSAGES_DIR}/en/Messages
   VERBATIM)
 list(APPEND TINYSURF_MESSAGES ${MESSAGES_DIR}/Messages)
-if(WIN32)
+if(TINYSURF_RESOLVE_RESOURCES)
   add_custom_command(
     OUTPUT ${TINYSURF_GEN}/resources/Messages
     COMMAND ${CMAKE_COMMAND} -E copy ${MESSAGES_DIR}/Messages ${TINYSURF_GEN}/resources/Messages
@@ -493,38 +514,6 @@ if(TINYSURF_BUILD_HEADLESS)
     PkgConfig::GLIB)
 endif()
 
-set(TINYSURF_DATADIR ${CMAKE_INSTALL_DATADIR}/tinysurf)
-function(tinysurf_install_resolved destination)
-  foreach(path ${ARGN})
-    get_filename_component(name ${path} NAME)
-    get_filename_component(real_path ${path} REALPATH)
-    install(FILES ${real_path} DESTINATION ${destination} RENAME ${name})
-  endforeach()
-endfunction()
-
-set(GTK_RESOURCES
-  languages SearchEngines ca-bundle.txt default.css adblock.css quirks.css
-  internal.css credits.html licence.html favicon.png tinysurf.png)
-list(TRANSFORM GTK_RESOURCES PREPEND ${GTK_RES_DIR}/)
-list(APPEND GTK_RESOURCES
-  ${PROJECT_SOURCE_DIR}/img/default.ico
-  ${PROJECT_SOURCE_DIR}/img/tinysurf-16x16.png)
-file(GLOB GTK_UI_FILES ${GTK_RES_DIR}/gtk4/*.ui)
-tinysurf_install_resolved(${TINYSURF_DATADIR} ${GTK_RESOURCES} ${GTK_UI_FILES})
-install(FILES ${PROJECT_SOURCE_DIR}/img/tinysurf.png
-  DESTINATION ${TINYSURF_DATADIR} RENAME tinysurf-icon.png)
-install(FILES ${MESSAGES_DIR}/Messages DESTINATION ${TINYSURF_DATADIR})
-
-file(GLOB GTK_ICONS ${TINYSURF_GEN}/resources/icons/*.png)
-tinysurf_install_resolved(${TINYSURF_DATADIR}/icons ${GTK_ICONS})
-file(GLOB GTK_THROBBER ${GTK_RES_DIR}/throbber/*.png)
-tinysurf_install_resolved(${TINYSURF_DATADIR}/throbber ${GTK_THROBBER})
 install(FILES ${PROJECT_SOURCE_DIR}/img/tinysurf-256x256.png
   DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/256x256/apps
   RENAME tinysurf.png)
-
-foreach(language ${TINYSURF_MESSAGES_LANGUAGES})
-  file(GLOB language_files ${GTK_RES_DIR}/${language}/*)
-  tinysurf_install_resolved(${TINYSURF_DATADIR}/${language} ${language_files})
-  install(FILES ${MESSAGES_DIR}/${language}/Messages DESTINATION ${TINYSURF_DATADIR}/${language})
-endforeach()

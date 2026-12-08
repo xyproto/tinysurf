@@ -155,6 +155,7 @@ enum css_properties_e {
 	CSS_PROP_GRID_ROW_START = 0x08b,
 	CSS_PROP_GRID_ROW_END = 0x08c,
 	CSS_PROP_BACKGROUND_SIZE = 0x08d,
+	CSS_PROP_TRANSFORM = 0x08e,
 
 	CSS_N_PROPERTIES
 };
@@ -226,6 +227,12 @@ enum css_background_size_e {
 	CSS_BACKGROUND_SIZE_SET = 1,
 	CSS_BACKGROUND_SIZE_COVER = 2,
 	CSS_BACKGROUND_SIZE_CONTAIN = 3
+};
+
+enum css_transform_e {
+	CSS_TRANSFORM_INHERIT = 0,
+	CSS_TRANSFORM_NONE = 1,
+	CSS_TRANSFORM_TRANSLATE = 2
 };
 
 enum css_border_collapse_e {

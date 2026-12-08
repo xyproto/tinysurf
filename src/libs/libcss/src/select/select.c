@@ -1462,10 +1462,16 @@ css_error css_select_style(css_select_ctx *ctx,
 	for (i = 0; i < ctx->n_sheets; i++) {
 		const css_select_sheet s = ctx->sheets[i];
 
-		if (state.revert != NULL && s.origin != origin) {
+		if (state.revert != NULL && s.origin != origin &&
+		    origin < CSS_ORIGIN_AUTHOR) {
 			for (j = 0; j < CSS_PSEUDO_ELEMENT_COUNT; j++) {
 				if (state.results->styles[j] == NULL) {
 					continue;
+				}
+				if (state.revert[origin].style[j] != NULL) {
+					css_computed_style_destroy(
+						state.revert[origin].style[j]);
+					state.revert[origin].style[j] = NULL;
 				}
 				error = css__computed_style_clone(
 					state.results->styles[j],
@@ -1477,6 +1483,8 @@ css_error css_select_style(css_select_ctx *ctx,
 				       state.props,
 				       sizeof(state.props));
 			}
+		}
+		if (s.origin != origin) {
 			origin = s.origin;
 		}
 

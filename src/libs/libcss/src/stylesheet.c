@@ -13,6 +13,7 @@
 #include "bytecode/bytecode.h"
 #include "parse/language.h"
 #include "parse/mq.h"
+#include "parse/nesting.h"
 #include "utils/parserutilserror.h"
 #include "utils/utils.h"
 #include "select/dispatch.h"
@@ -271,6 +272,7 @@ css_error css_stylesheet_destroy(css_stylesheet *sheet)
 		free(sheet->title);
 
 	free(sheet->url);
+	free(sheet->pending);
 
 	for (r = sheet->rule_list; r != NULL; r = s) {
 		s = r->next;
@@ -328,7 +330,52 @@ css_error css_stylesheet_append_data(css_stylesheet *sheet,
 	if (sheet->parser == NULL)
 		return CSS_INVALID;
 
-	return css__parser_parse_chunk(sheet->parser, data, len);
+	if (sheet->inline_style)
+		return css__parser_parse_chunk(sheet->parser, data, len);
+
+	if (sheet->pending_len + len > sheet->pending_alloc) {
+		size_t alloc = sheet->pending_alloc == 0 ? 4096
+							 : sheet->pending_alloc;
+		uint8_t *pending;
+
+		while (sheet->pending_len + len > alloc)
+			alloc *= 2;
+		pending = realloc(sheet->pending, alloc);
+		if (pending == NULL)
+			return CSS_NOMEM;
+		sheet->pending = pending;
+		sheet->pending_alloc = alloc;
+	}
+	memcpy(sheet->pending + sheet->pending_len, data, len);
+	sheet->pending_len += len;
+
+	return CSS_NEEDDATA;
+}
+
+static css_error css_stylesheet_flush_pending(css_stylesheet *sheet)
+{
+	uint8_t *flat = NULL;
+	size_t flat_len = 0;
+	css_error error;
+
+	if (sheet->pending_len == 0)
+		return CSS_OK;
+
+	error = css__nesting_flatten(
+		sheet->pending, sheet->pending_len, &flat, &flat_len);
+	if (error == CSS_OK && flat != NULL) {
+		error = css__parser_parse_chunk(sheet->parser, flat, flat_len);
+		free(flat);
+	} else {
+		error = css__parser_parse_chunk(
+			sheet->parser, sheet->pending, sheet->pending_len);
+	}
+
+	free(sheet->pending);
+	sheet->pending = NULL;
+	sheet->pending_len = sheet->pending_alloc = 0;
+
+	return error == CSS_NEEDDATA ? CSS_OK : error;
 }
 
 /**
@@ -349,6 +396,10 @@ css_error css_stylesheet_data_done(css_stylesheet *sheet)
 
 	if (sheet->parser == NULL)
 		return CSS_INVALID;
+
+	error = css_stylesheet_flush_pending(sheet);
+	if (error != CSS_OK)
+		return error;
 
 	error = css__parser_completed(sheet->parser);
 	if (error != CSS_OK)

@@ -1049,6 +1049,35 @@ bool knockout_plot_end(const struct redraw_context *ctx)
 /**
  * knockout plotter operation table
  */
+static nserror
+knockout_plot_layer_start(const struct redraw_context *ctx, float alpha)
+{
+	nserror res;
+
+	if (real_plot.layer_start == NULL) {
+		return NSERROR_OK;
+	}
+	res = knockout_plot_flush(ctx);
+	if (res != NSERROR_OK) {
+		return res;
+	}
+	return real_plot.layer_start(ctx, alpha);
+}
+
+static nserror knockout_plot_layer_end(const struct redraw_context *ctx)
+{
+	nserror res;
+
+	if (real_plot.layer_end == NULL) {
+		return NSERROR_OK;
+	}
+	res = knockout_plot_flush(ctx);
+	if (res != NSERROR_OK) {
+		return res;
+	}
+	return real_plot.layer_end(ctx);
+}
+
 const struct plotter_table knockout_plotters = {
 	.rectangle = knockout_plot_rectangle,
 	.line = knockout_plot_line,
@@ -1060,6 +1089,8 @@ const struct plotter_table knockout_plotters = {
 	.bitmap = knockout_plot_bitmap,
 	.group_start = knockout_plot_group_start,
 	.group_end = knockout_plot_group_end,
+	.layer_start = knockout_plot_layer_start,
+	.layer_end = knockout_plot_layer_end,
 	.flush = knockout_plot_flush,
 	.path = knockout_plot_path,
 	.option_knockout = true,

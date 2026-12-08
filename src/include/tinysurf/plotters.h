@@ -308,6 +308,9 @@ struct plotter_table {
 	 */
 	nserror (*group_end)(const struct redraw_context *ctx);
 
+	nserror (*layer_start)(const struct redraw_context *ctx, float alpha);
+	nserror (*layer_end)(const struct redraw_context *ctx);
+
 	/**
 	 * Only used internally by the knockout code. Must be NULL in
 	 * any front end display plotters or export plotters.
