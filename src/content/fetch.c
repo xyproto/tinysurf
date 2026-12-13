@@ -275,7 +275,6 @@ static bool fetch_dispatch_jobs(void)
 static void fetcher_poll(void *unused)
 {
 	int fetcherd;
-	static bool had_activity = false;
 
 	if (fetch_dispatch_jobs()) {
 		NSLOG(fetch, DEBUG, "Polling fetchers");
@@ -287,14 +286,8 @@ static void fetcher_poll(void *unused)
 			}
 		}
 
-		/* If we had activity, keep short poll interval */
-		had_activity = true;
+		/* schedule active fetchers to run again in 10ms */
 		guit->misc->schedule(SCHEDULE_TIME, fetcher_poll, NULL);
-	} else if (had_activity) {
-		/* No activity after having some - increase poll interval */
-		had_activity = false;
-		/* Use 100ms interval when idle, 10ms when active */
-		guit->misc->schedule(100, fetcher_poll, NULL);
 	}
 }
 
