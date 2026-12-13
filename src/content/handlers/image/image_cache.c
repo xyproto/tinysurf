@@ -304,19 +304,35 @@ static void image_cache__free_entry(struct image_cache_entry_s *centry)
 static void image_cache__clean(struct image_cache_s *icache)
 {
 	struct image_cache_entry_s *centry = icache->entries;
+	struct image_cache_entry_s *next;
 
+	/* Use deterministic cleaning based on entry position.
+	 * Clean old entries when under memory pressure, avoiding the
+	 * expensive rand() call. */
 	while (centry != NULL) {
+		next = centry->next;
 		if ((icache->current_age - centry->redraw_age) >
 		    icache->params.bg_clean_time) {
 			/* only consider older entries, avoids active entries */
-			if ((icache->total_bitmap_size >
-			     (icache->params.limit -
-			      icache->params.hysteresis)) &&
-			    (rand() > (RAND_MAX / 2))) {
-				image_cache__free_bitmap(centry);
+			if (icache->total_bitmap_size >
+			    (icache->params.limit -
+			     icache->params.hysteresis)) {
+				/* Deterministic: clean every entry at
+				 * position (current_age / bg_clean_time) %
+				 * bitmap_count */
+				unsigned int pos;
+				if (icache->bitmap_count > 0) {
+					pos = (icache->current_age /
+					       icache->params.bg_clean_time) %
+					      icache->bitmap_count;
+					if (pos == 0) {
+						image_cache__free_bitmap(
+							centry);
+					}
+				}
 			}
 		}
-		centry = centry->next;
+		centry = next;
 	}
 }
 
