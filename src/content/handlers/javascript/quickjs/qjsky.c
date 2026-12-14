@@ -5470,7 +5470,7 @@ js_newthread(jsheap *heap, void *win_priv, void *doc_priv, jsthread **thread)
 {
 	jsthread *ret;
 	JSContext *ctx;
-	JSValue prelude, native;
+	JSValue prelude, native, dom_exception;
 	static const char *const shadowed[] = {"navigator", "console"};
 
 	assert(heap != NULL);
@@ -5504,6 +5504,18 @@ js_newthread(jsheap *heap, void *win_priv, void *doc_priv, jsthread **thread)
 	}
 	JS_SetContextOpaque(ctx, ret);
 	ret->global = JS_GetGlobalObject(ctx);
+
+	dom_exception = JS_GetPropertyStr(ctx, ret->global, "DOMException");
+	if (JS_IsException(dom_exception)) {
+		goto fail;
+	}
+	if (JS_IsUndefined(dom_exception) &&
+	    JS_AddIntrinsicDOMException(ctx) < 0) {
+		JS_FreeValue(ctx, dom_exception);
+		NSLOG(qjsky, ERROR, "Unable to initialize DOMException");
+		goto fail;
+	}
+	JS_FreeValue(ctx, dom_exception);
 
 	for (int i = 0; i < QJSKY_HIDDEN__COUNT; i++) {
 		JSValue sym = JS_NewSymbol(ctx, qjsky_hidden_names[i], false);
@@ -5803,6 +5815,7 @@ static void qjsky_fire_window_event(jsthread *thread,
 {
 	JSContext *ctx = thread->ctx;
 	JSValue event, type;
+	event_private_t *event_priv;
 	dom_event_target *body = NULL;
 
 	event = qjsky_event(ctx, evt);
@@ -5813,6 +5826,14 @@ static void qjsky_fire_window_event(jsthread *thread,
 		JS_FreeValue(ctx, type);
 		return;
 	}
+
+	event_priv = qjsky_private(ctx, event, QJSKY_IFACE_EVENT);
+	assert(event_priv != NULL);
+	event_priv->window_event = true;
+	event_priv->window_event_dispatching = true;
+	event_priv->window_event_target = doc != NULL ? dom_node_ref(
+								(dom_node *)doc)
+						      : NULL;
 
 	if (dom_string_isequal(name, corestring_dom_load)) {
 		JSValue handler = qjsky_get_event_handler(
@@ -5843,6 +5864,7 @@ static void qjsky_fire_window_event(jsthread *thread,
 	}
 	qjsky_run_listeners(ctx, thread->global, type, event, DOM_AT_TARGET);
 
+	event_priv->window_event_dispatching = false;
 	JS_FreeValue(ctx, type);
 	JS_FreeValue(ctx, event);
 	js_event_cleanup(thread, evt);

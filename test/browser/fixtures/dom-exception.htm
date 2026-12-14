@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><script src="../harness.js"></script></head><body>
+<script>
+var label = location.search === "?first" ? "initial document" : "navigated document";
+test(label + " exposes DOMException", function () {
+    assertEquals(typeof DOMException, "function");
+    var error = new DOMException("detail", "NotSupportedError");
+    assert(error instanceof DOMException);
+    assert(error instanceof Error);
+    assertEquals(error.name, "NotSupportedError");
+    assertEquals(error.message, "detail");
+    assertEquals(error.code, 9);
+});
+test(label + " native DOM errors use DOMException", function () {
+    try {
+        document.createElement("div").removeChild(document.createElement("span"));
+    } catch (error) {
+        assert(error instanceof DOMException);
+        assertEquals(error.name, "NotFoundError");
+        assertEquals(error.code, 8);
+        return;
+    }
+    throw new Error("expected a DOM exception");
+});
+function finish() {
+    parent.postMessage("dom-exception-done", "*");
+}
+try {
+    document.createElement("video").play().then(function () {
+        test(label + " media playback rejects", function () {
+            throw new Error("expected playback to reject");
+        });
+        finish();
+    }, function (error) {
+        test(label + " media playback rejects with DOMException", function () {
+            assert(error instanceof DOMException);
+            assertEquals(error.name, "NotSupportedError");
+        });
+        finish();
+    });
+} catch (error) {
+    test(label + " media playback returns a rejected promise", function () {
+        throw error;
+    });
+    finish();
+}
+</script></body></html>

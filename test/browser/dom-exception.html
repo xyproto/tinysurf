@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>DOM exceptions</title>
+<script src="harness.js"></script></head><body>
+<iframe id="frame" src="fixtures/dom-exception.htm?first"></iframe>
+<script>
+var frame = document.getElementById("frame");
+var messages = 0;
+var completed = false;
+window.addEventListener("message", function (event) {
+    if (event.data !== "dom-exception-done") return;
+    messages++;
+    if (messages === 1) {
+        frame.src = "fixtures/dom-exception.htm?second";
+    } else {
+        completed = true;
+        done();
+    }
+});
+setTimeout(function () {
+    if (!completed) {
+        test("DOM exception checks complete", function () {
+            throw new Error("timed out");
+        });
+        done();
+    }
+}, 3000);
+</script></body></html>

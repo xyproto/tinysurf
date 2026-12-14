@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Window load event</title>
+<script src="harness.js"></script></head><body>
+<script>
+var loadEvent;
+window.onload = function (event) {
+    test("window onload receives the document target", function () {
+        assertEquals(event.target.nodeType, 9);
+        assertEquals(event.currentTarget, window);
+    });
+};
+window.addEventListener("load", function (event) {
+    loadEvent = event;
+    test("window load has a document target", function () {
+        assertEquals(event.target, document);
+        assertEquals(event.target.nodeType, 9);
+        assertEquals(event.currentTarget, window);
+        assertEquals(event.eventPhase, Event.AT_TARGET);
+    });
+    test("a window load event cannot be redispatched while being handled", function () {
+        var threw = false;
+        try {
+            document.dispatchEvent(event);
+        } catch (error) {
+            threw = true;
+        }
+        assert(threw);
+        assertEquals(event.target, document);
+        assertEquals(event.currentTarget, window);
+    });
+    Object.freeze(event);
+    setTimeout(function () {
+        test("window load retains its target after dispatch", function () {
+            assertEquals(loadEvent.target, document);
+            assertEquals(loadEvent.currentTarget, null);
+            assertEquals(loadEvent.eventPhase, Event.NONE);
+        });
+        test("a window load event can be redispatched to a node", function () {
+            var target = document.createElement("div");
+            var called = false;
+            target.addEventListener("load", function (event) {
+                called = true;
+                assertEquals(event.target, target);
+                assertEquals(event.currentTarget, target);
+            });
+            target.dispatchEvent(loadEvent);
+            assert(called);
+            assertEquals(loadEvent.target, target);
+            assertEquals(loadEvent.currentTarget, null);
+        });
+        done();
+    }, 0);
+});
+</script></body></html>

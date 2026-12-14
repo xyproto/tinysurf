@@ -181,7 +181,7 @@ method EventTarget::dispatchEvent()
 
 	bool in_dispatch;
 	if (dom_event_in_dispatch(evt, &in_dispatch) != DOM_NO_ERR) return JS_UNDEFINED;
-	if (in_dispatch) {
+	if (in_dispatch || evpriv->window_event_dispatching) {
 		return JS_ThrowPlainError(ctx, "InvalidStateError: the event is already being dispatched");
 	}
 
@@ -194,6 +194,11 @@ method EventTarget::dispatchEvent()
 	if (dom_event_set_is_trusted(evt, false) != DOM_NO_ERR) return JS_UNDEFINED;
 
 	bool success;
+	evpriv->window_event = false;
+	if (evpriv->window_event_target != NULL) {
+		dom_node_unref(evpriv->window_event_target);
+		evpriv->window_event_target = NULL;
+	}
 	qjsky_event_bind(ctx, evt, argv[0]);
 	if (priv->is_node == false) {
 		return JS_NewBool(ctx, qjsky_dispatch_window_event(ctx, evt, this_val, argv[0]));

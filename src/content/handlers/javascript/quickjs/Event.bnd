@@ -11,12 +11,18 @@
 
 class Event {
       private dom_event *evt;
+      private dom_node *window_event_target;
+      private bool window_event;
+      private bool window_event_dispatching;
 };
 
 init Event (struct dom_event *evt)
 %{
 	priv->evt = evt;
 	dom_event_ref(evt);
+	priv->window_event_target = NULL;
+	priv->window_event = false;
+	priv->window_event_dispatching = false;
 %}
 
 constructor Event ()
@@ -47,6 +53,7 @@ constructor Event ()
 fini Event ()
 %{
 	dom_event_unref(priv->evt);
+	if (priv->window_event_target != NULL) dom_node_unref(priv->window_event_target);
 %}
 
 getter Event::type ()
@@ -66,6 +73,11 @@ getter Event::target ()
 	dom_node *et = NULL;
 	JSValue ret;
 
+	if (priv->window_event) {
+		return priv->window_event_target != NULL
+			? qjsky_node(ctx, priv->window_event_target)
+			: JS_GetGlobalObject(ctx);
+	}
 	if (dom_event_get_target(priv->evt, &et) != DOM_NO_ERR) return JS_UNDEFINED;
 	ret = qjsky_node(ctx, et);
 	if (et != NULL) dom_node_unref(et);
@@ -77,6 +89,9 @@ getter Event::currentTarget ()
 	dom_node *et = NULL;
 	JSValue ret;
 
+	if (priv->window_event) {
+		return priv->window_event_dispatching ? JS_GetGlobalObject(ctx) : JS_NULL;
+	}
 	if (dom_event_get_current_target(priv->evt, &et) != DOM_NO_ERR) return JS_UNDEFINED;
 	ret = qjsky_node(ctx, et);
 	if (et != NULL) dom_node_unref(et);
@@ -87,6 +102,9 @@ getter Event::eventPhase ()
 %{
 	dom_event_flow_phase phase;
 
+	if (priv->window_event) {
+		return JS_NewUint32(ctx, priv->window_event_dispatching ? DOM_AT_TARGET : 0);
+	}
 	if (dom_event_get_event_phase(priv->evt, &phase) != DOM_NO_ERR) return JS_UNDEFINED;
 	return JS_NewUint32(ctx, phase);
 %}

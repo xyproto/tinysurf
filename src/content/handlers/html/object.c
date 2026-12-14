@@ -544,9 +544,8 @@ static nserror html_object_callback(hlcache_handle *object,
 					  c->base.available_width,
 					  c->base.available_height);
 		} else {
-			html_schedule_reformat(c,
-					       c->base.reformat_time - ms_now +
-						       1);
+			html_schedule_reformat(
+				c, c->base.reformat_time - ms_now + 1);
 		}
 	}
 
