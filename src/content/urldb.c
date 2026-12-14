@@ -657,11 +657,9 @@ static bool urldb__host_is_ip_address(const char *host)
 	size_t host_len = strlen(host);
 	const char *sane_host;
 	const char *slash;
-#ifndef NO_IPV6
 	struct in6_addr ipv6;
 	char ipv6_addr[64];
 	unsigned int ipv6_addr_len;
-#endif
 	/**
 	 * @todo FIXME Some parts of urldb.c make confusions between hosts
 	 * and "prefixes", we can sometimes be erroneously passed more than
@@ -717,7 +715,6 @@ static bool urldb__host_is_ip_address(const char *host)
 			goto out_false;
 	}
 
-#ifndef NO_IPV6
 	if ((host_len < 6) || (sane_host[0] != '[') ||
 	    (sane_host[host_len - 1] != ']')) {
 		goto out_false;
@@ -732,7 +729,6 @@ static bool urldb__host_is_ip_address(const char *host)
 
 	if (inet_pton(AF_INET6, ipv6_addr, &ipv6) == 1)
 		goto out_true;
-#endif
 
 out_false:
 	if (slash != NULL)

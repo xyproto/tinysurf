@@ -281,21 +281,6 @@ char *human_friendly_bytesize(unsigned long long int bsize)
 }
 
 
-#ifndef HAVE_STRTOULL
-#include <stdlib.h>
-
-/**
- * string to unsigned long long
- *
- */
-unsigned long long int strtoull(const char *nptr, char **endptr, int base)
-{
-	return (unsigned long long int)strtoul(nptr, endptr, base);
-}
-
-#endif
-
-
 #ifndef HAVE_STRCASESTR
 
 /**
@@ -526,68 +511,6 @@ int inet_aton(const char *cp, struct in_addr *inp)
 	inp->s_addr = b4 << 24 | b3 << 16 | b2 << 8 | b1;
 
 	return 1;
-}
-
-#endif
-
-#ifndef HAVE_INETPTON
-
-int inet_pton(int af, const char *src, void *dst)
-{
-	int ret;
-
-	if (af == AF_INET) {
-		ret = inet_aton(src, dst);
-	}
-#if !defined(NO_IPV6)
-	else if (af == AF_INET6) {
-		/* TODO: implement v6 address support */
-		ret = -1;
-		errno = EAFNOSUPPORT;
-	}
-#endif
-	else {
-		ret = -1;
-		errno = EAFNOSUPPORT;
-	}
-
-	return ret;
-}
-
-#endif
-
-
-#ifndef HAVE_REGEX
-
-#include "utils/regex.h"
-
-int regcomp(regex_t *restrict preg, const char *restrictregex, int cflags)
-{
-	return 0;
-}
-
-size_t regerror(int errorcode,
-		const regex_t *restrict preg,
-		char *restrict errbuf,
-		size_t errbuf_size)
-{
-	if ((errbuf != NULL) && (errbuf_size != 0)) {
-		*errbuf = 0;
-	}
-	return 0;
-}
-
-int regexec(const regex_t *restrict preg,
-	    const char *restrict string,
-	    size_t nmatch,
-	    regmatch_t pmatch[restrict],
-	    int eflags)
-{
-	return REG_NOMATCH;
-}
-
-void regfree(regex_t *preg)
-{
 }
 
 #endif

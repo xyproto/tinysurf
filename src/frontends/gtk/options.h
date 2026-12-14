@@ -48,7 +48,7 @@ NSOPTION_INTEGER(history_age, 0)
 NSOPTION_BOOL(hover_urls, false)
 
 /* new tabs are blank instead of homepage */
-NSOPTION_BOOL(new_blank, false)
+NSOPTION_BOOL(new_blank, true)
 
 /* path to save hotlist file */
 NSOPTION_STRING(hotlist_path, NULL)

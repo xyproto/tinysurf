@@ -32,8 +32,7 @@
 /* debug flag which enables printing of libdom parse messages to stderr */
 #undef PRINT_XML_PARSE_MSG
 
-#if (defined(_GNU_SOURCE) && !defined(__APPLE__) || defined(__amigaos4__) ||   \
-     defined(__HAIKU__) ||                                                     \
+#if (defined(_GNU_SOURCE) && !defined(__APPLE__) ||                            \
      (defined(_POSIX_C_SOURCE) && ((_POSIX_C_SOURCE - 0) >= 200809L)))
 #define HAVE_STRNDUP
 #else

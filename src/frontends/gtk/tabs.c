@@ -34,8 +34,6 @@
 
 #define TAB_WIDTH_N_CHARS 22
 
-static gint srcpagenum;
-
 #define CLOSED_TAB_MAX 25
 
 static struct nsurl *closed_tabs[CLOSED_TAB_MAX];
@@ -147,28 +145,7 @@ static GtkWidget *nsgtk_tab_label_setup(GtkWidget *page,
 
 
 /**
- * The before switch-page gtk signal handler
- *
- * This signal is handled both before and after delivery to work round
- * issue that setting the selected tab during the switch-page signal
- * fails
- *
- * \param notebook The notebook being changed
- * \param page The notebook page being switched to
- * \param selpagenum The currently selected page number
- * \param user_data Unused
- */
-static void nsgtk_tab_switch_page(GtkNotebook *notebook,
-				  GtkWidget *page,
-				  guint selpagenum,
-				  gpointer user_data)
-{
-	srcpagenum = gtk_notebook_get_current_page(notebook);
-}
-
-
-/**
- * The after switch-page gtk signal handler
+ * The switch-page gtk signal handler
  *
  * \param notebook The notebook being changed
  * \param selpage The notebook page selected
@@ -180,74 +157,23 @@ static void nsgtk_tab_switch_page_after(GtkNotebook *notebook,
 					guint selpagenum,
 					gpointer user_data)
 {
-	GtkWidget *srcpage;
-	GtkWidget *addpage;
+	GtkWidget *addtab;
 	GtkWidget *menubar;
-	struct gui_window *gw = NULL;
-	nserror res = NSERROR_INVALID;
+	struct gui_window *gw;
 
-	addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
-
-	/* check if trying to select the "add page" tab */
-	if (selpage != addpage) {
-		NSLOG(tinysurf, INFO, "sel %d", selpagenum);
-		menubar = nsgtk_scaffolding_menu_bar(
-			nsgtk_scaffolding_from_notebook(notebook));
-		gw = g_object_get_data(G_OBJECT(selpage), "gui_window");
-		if (gw != NULL) {
-			/* tab with web page in it */
-			nsgtk_scaffolding_set_top_level(gw);
-			gtk_widget_set_visible(GTK_WIDGET(addpage), TRUE);
-			gtk_widget_set_sensitive(GTK_WIDGET(menubar), true);
-		} else {
-			/* tab with non browser content (e.g. tb customize) */
-			gtk_widget_set_visible(GTK_WIDGET(addpage), FALSE);
-			gtk_widget_set_sensitive(GTK_WIDGET(menubar), false);
-		}
-		return;
-	}
-
-	NSLOG(tinysurf, INFO, "src %d sel %d", srcpagenum, selpagenum);
-
-	/* ensure the add tab is not already selected */
-	if ((srcpagenum == -1) || (srcpagenum == (gint)selpagenum)) {
-		return;
-	}
-
-	srcpage = gtk_notebook_get_nth_page(notebook, srcpagenum);
-
-	gw = g_object_get_data(G_OBJECT(srcpage), "gui_window");
-
+	addtab = g_object_get_data(G_OBJECT(notebook), "addtab");
+	menubar = nsgtk_scaffolding_menu_bar(
+		nsgtk_scaffolding_from_notebook(notebook));
+	gw = g_object_get_data(G_OBJECT(selpage), "gui_window");
 	if (gw != NULL) {
-		res = nsgtk_window_item_activate(gw, NEWTAB_BUTTON);
-	}
-	if (res != NSERROR_OK) {
-		NSLOG(tinysurf, INFO, "Failed to open new tab.");
-	}
-}
-
-
-/**
- * The tab reordered gtk signal handler
- *
- * \param notebook The notebook being changed
- * \param page_num The currently selected page number
- * \param user_data Unused
- */
-static void nsgtk_tab_page_reordered(GtkNotebook *notebook,
-				     GtkWidget *child,
-				     guint page_num,
-				     gpointer user_data)
-{
-	gint pages;
-	GtkWidget *addpage;
-
-	pages = gtk_notebook_get_n_pages(notebook);
-	addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
-
-	if (((gint)page_num == (pages - 1)) && (child != addpage)) {
-		/* moved tab to end */
-		gtk_notebook_reorder_child(notebook, addpage, -1);
+		/* tab with web page in it */
+		nsgtk_scaffolding_set_top_level(gw);
+		gtk_widget_set_visible(addtab, TRUE);
+		gtk_widget_set_sensitive(GTK_WIDGET(menubar), true);
+	} else {
+		/* tab with non browser content (e.g. tb customize) */
+		gtk_widget_set_visible(addtab, FALSE);
+		gtk_widget_set_sensitive(GTK_WIDGET(menubar), false);
 	}
 }
 
@@ -280,29 +206,46 @@ static void nsgtk_tab_orientation(GtkNotebook *notebook)
 }
 
 /**
- * adds a "new tab" tab
+ * gtk handler for clicking the new tab button
  */
-static GtkWidget *nsgtk_tab_add_newtab(GtkNotebook *notebook)
+static void nsgtk_tab_newtab_clicked(GtkButton *button, gpointer user_data)
 {
-	GtkWidget *tablabel;
-	GtkWidget *tabcontents;
+	GtkNotebook *notebook = GTK_NOTEBOOK(user_data);
+	GtkWidget *page;
+	struct gui_window *gw;
+
+	page = gtk_notebook_get_nth_page(
+		notebook, gtk_notebook_get_current_page(notebook));
+	if (page == NULL) {
+		return;
+	}
+	gw = g_object_get_data(G_OBJECT(page), "gui_window");
+	if (gw != NULL &&
+	    nsgtk_window_item_activate(gw, NEWTAB_BUTTON) != NSERROR_OK) {
+		NSLOG(tinysurf, INFO, "Failed to open new tab.");
+	}
+}
+
+
+/**
+ * adds a "new tab" button next to the tabs
+ */
+static void nsgtk_tab_add_newtab(GtkNotebook *notebook)
+{
 	GtkWidget *add;
 
-	tablabel = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 1);
-	tabcontents = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 1);
-
-	add = nsgtk_image_new_from_icon_name(NSGTK_STOCK_ADD);
+	add = gtk_button_new();
+	gtk_button_set_child(GTK_BUTTON(add),
+			     nsgtk_image_new_from_icon_name(NSGTK_STOCK_ADD));
+	gtk_button_set_has_frame(GTK_BUTTON(add), FALSE);
+	gtk_widget_set_focus_on_click(add, FALSE);
 	gtk_widget_set_tooltip_text(add, "New Tab");
+	g_signal_connect(
+		add, "clicked", G_CALLBACK(nsgtk_tab_newtab_clicked), notebook);
 
-	gtk_box_append(GTK_BOX(tablabel), add);
+	gtk_notebook_set_action_widget(notebook, add, GTK_PACK_END);
 
-	gtk_notebook_append_page(notebook, tabcontents, tablabel);
-
-	gtk_notebook_set_tab_reorderable(notebook, tabcontents, false);
-
-	g_object_set_data(G_OBJECT(notebook), "addtab", tabcontents);
-
-	return tablabel;
+	g_object_set_data(G_OBJECT(notebook), "addtab", add);
 }
 
 
@@ -312,27 +255,10 @@ static GtkWidget *nsgtk_tab_add_newtab(GtkNotebook *notebook)
 static void
 nsgtk_tab_visibility_update(GtkNotebook *notebook, GtkWidget *child, guint page)
 {
-	gint pagec;
-	GtkWidget *addpage;
+	gint pagec = gtk_notebook_get_n_pages(notebook);
 
-	pagec = gtk_notebook_get_n_pages(notebook);
-	if (pagec > 1) {
-		addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
-		if (addpage != NULL) {
-			pagec--; /* skip the add tab */
-			if ((gint)page == pagec) {
-				/* ensure the add new tab cannot be current */
-				gtk_notebook_set_current_page(notebook,
-							      page - 1);
-			}
-		}
-	}
-
-	if ((nsoption_bool(show_single_tab) == true) || (pagec > 1)) {
-		gtk_notebook_set_show_tabs(notebook, TRUE);
-	} else {
-		gtk_notebook_set_show_tabs(notebook, FALSE);
-	}
+	gtk_notebook_set_show_tabs(notebook,
+				   nsoption_bool(show_single_tab) || pagec > 1);
 }
 
 
@@ -353,10 +279,6 @@ nserror nsgtk_notebook_create(GtkBuilder *builder, GtkNotebook **notebook_out)
 
 	nsgtk_tab_add_newtab(notebook);
 
-	g_signal_connect(notebook,
-			 "switch-page",
-			 G_CALLBACK(nsgtk_tab_switch_page),
-			 NULL);
 	g_signal_connect_after(notebook,
 			       "switch-page",
 			       G_CALLBACK(nsgtk_tab_switch_page_after),
@@ -368,10 +290,6 @@ nserror nsgtk_notebook_create(GtkBuilder *builder, GtkNotebook **notebook_out)
 	g_signal_connect(notebook,
 			 "page-added",
 			 G_CALLBACK(nsgtk_tab_visibility_update),
-			 NULL);
-	g_signal_connect(notebook,
-			 "page-reordered",
-			 G_CALLBACK(nsgtk_tab_page_reordered),
 			 NULL);
 
 	nsgtk_tab_options_changed(notebook);
@@ -390,17 +308,13 @@ nserror nsgtk_tab_add_page(GtkNotebook *notebook,
 {
 	GtkWidget *tabBox;
 	gint remember;
-	gint pages;
 	gint newpage;
 
 	tabBox = nsgtk_tab_label_setup(tab_contents, title, icon_pixbuf);
 
 	remember = gtk_notebook_get_current_page(notebook);
 
-	pages = gtk_notebook_get_n_pages(notebook);
-
-	newpage = gtk_notebook_insert_page(
-		notebook, tab_contents, tabBox, pages - 1);
+	newpage = gtk_notebook_append_page(notebook, tab_contents, tabBox);
 
 	gtk_notebook_set_tab_reorderable(notebook, tab_contents, true);
 
@@ -499,7 +413,6 @@ nserror nsgtk_tab_close_current(GtkNotebook *notebook)
 	gint pagen;
 	GtkWidget *page;
 	struct gui_window *gw;
-	GtkWidget *addpage;
 
 	pagen = gtk_notebook_get_current_page(notebook);
 	if (pagen == -1) {
@@ -508,12 +421,6 @@ nserror nsgtk_tab_close_current(GtkNotebook *notebook)
 
 	page = gtk_notebook_get_nth_page(notebook, pagen);
 	if (page == NULL) {
-		return NSERROR_OK;
-	}
-
-	addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
-	if (page == addpage) {
-		/* the add new tab page is current, cannot close that */
 		return NSERROR_OK;
 	}
 
@@ -536,40 +443,15 @@ nserror nsgtk_tab_prev(GtkNotebook *notebook)
 
 nserror nsgtk_tab_next(GtkNotebook *notebook)
 {
-	gint pagen;
-	GtkWidget *page;
-	GtkWidget *addpage;
-
-	pagen = gtk_notebook_get_current_page(notebook);
-	if (pagen == -1) {
-		return NSERROR_OK;
-	}
-
-	page = gtk_notebook_get_nth_page(notebook, pagen + 1);
-	if (page == NULL) {
-		return NSERROR_OK;
-	}
-
-	addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
-	if (page == addpage) {
-		/* cannot make add new tab page current */
-		return NSERROR_OK;
-	}
-
-	gtk_notebook_set_current_page(notebook, pagen + 1);
+	gtk_notebook_next_page(notebook);
 
 	return NSERROR_OK;
 }
 
 nserror nsgtk_tab_select(GtkNotebook *notebook, int index)
 {
-	GtkWidget *addpage = g_object_get_data(G_OBJECT(notebook), "addtab");
 	int pages = gtk_notebook_get_n_pages(notebook);
 
-	if (addpage != NULL &&
-	    gtk_notebook_page_num(notebook, addpage) == pages - 1) {
-		pages--;
-	}
 	if (pages <= 0) {
 		return NSERROR_OK;
 	}

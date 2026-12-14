@@ -69,9 +69,6 @@ typedef enum {
 	/** Navigator API Plugins */
 	CONTENT_PLUGIN = 0x10,
 
-	/** RISC OS themes content */
-	CONTENT_THEME = 0x20,
-
 	/** Javascript */
 	CONTENT_JS = 0x40,
 

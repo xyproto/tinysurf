@@ -21,50 +21,7 @@
 
 #include "utils/config.h"
 
-#ifdef HAVE_REGEX
 #include <sys/types.h>
 #include <regex.h>
-#else
-
-#define REG_NOMATCH 1
-
-#define REG_EXTENDED 1
-#define REG_ICASE (1 << 1)
-#define REG_NEWLINE (1 << 2)
-#define REG_NOSUB (1 << 3)
-
-typedef ssize_t regoff_t;
-
-typedef struct {
-	size_t re_nsub; /* Number of parenthesized subexpressions.*/
-} regex_t;
-
-
-typedef struct {
-	regoff_t rm_so; /* Byte offset from start of string to start
-			 *  of substring.
-			 */
-	regoff_t rm_eo; /* Byte offset from start of string of the
-			 *  first character after the end of substring.
-			 */
-} regmatch_t;
-
-
-int regcomp(regex_t *restrict preg, const char *restrictregex, int cflags);
-
-size_t regerror(int errorcode,
-		const regex_t *restrict preg,
-		char *restrict errbuf,
-		size_t errbuf_size);
-
-int regexec(const regex_t *restrict preg,
-	    const char *restrict string,
-	    size_t nmatch,
-	    regmatch_t pmatch[restrict],
-	    int eflags);
-
-void regfree(regex_t *preg);
-
-#endif
 
 #endif

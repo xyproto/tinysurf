@@ -21,29 +21,12 @@
 /* exported interface documented in nsutils/unistd.h */
 ssize_t nsu_pwrite(int fd, const void *buf, size_t count, off_t offset)
 {
-#if (defined(__riscos) || defined(__amiga) || defined(_WIN32) ||               \
-     defined(__serenity__))
+#if defined(_WIN32)
 	off_t sk;
 
 	sk = lseek(fd, offset, SEEK_SET);
 	if (sk == (off_t)-1) {
-#if defined(__amiga)
-		/* amigaos cannot seek past the end of the existing file so use
-		 * ftruncate to make the file long enough and retry the seek.
-		 */
-		int ret;
-		if (errno == ESPIPE) {
-			ret = ftruncate(fd, offset);
-			if (ret == -1) {
-				return -1;
-			}
-			sk = lseek(fd, offset, SEEK_SET);
-			if (sk == (off_t)-1) {
-				return -1;
-			}
-		} else
-#endif
-			return -1;
+		return -1;
 	}
 	return write(fd, buf, count);
 #else
@@ -54,8 +37,7 @@ ssize_t nsu_pwrite(int fd, const void *buf, size_t count, off_t offset)
 /* exported interface documented in nsutils/unistd.h */
 ssize_t nsu_pread(int fd, void *buf, size_t count, off_t offset)
 {
-#if (defined(__riscos) || defined(_WIN32) || defined(__serenity__) ||          \
-     (defined(__amiga) && !defined(__amigaos4__)))
+#if defined(_WIN32)
 	off_t sk;
 
 	sk = lseek(fd, offset, SEEK_SET);

@@ -64,9 +64,7 @@ struct nsoption_s *nsoptions_default = NULL;
 static struct nsoption_s defaults[] = {
 #include "desktop/options.h"
 
-#if defined(riscos)
-#include "riscos/options.h"
-#elif defined(nsgtk)
+#if defined(nsgtk)
 #include "gtk/options.h"
 #elif defined(nsframebuffer)
 #include "framebuffer/options.h"

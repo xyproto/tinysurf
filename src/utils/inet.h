@@ -67,8 +67,4 @@
 int inet_aton(const char *cp, struct in_addr *inp);
 #endif
 
-#ifndef HAVE_INETPTON
-int inet_pton(int af, const char *src, void *dst);
-#endif
-
 #endif

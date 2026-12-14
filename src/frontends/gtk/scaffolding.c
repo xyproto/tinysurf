@@ -990,7 +990,10 @@ void nsgtk_scaffolding_set_top_level(struct gui_window *gw)
 	scaffolding_update_context(sc);
 
 	/* Ensure the window's title bar is updated */
-	nsgtk_scaffolding_set_title(gw, browser_window_get_title(bw));
+	nsgtk_scaffolding_set_title(gw,
+				    browser_window_has_content(bw)
+					    ? browser_window_get_title(bw)
+					    : NULL);
 }
 
 

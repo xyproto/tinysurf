@@ -10,17 +10,10 @@
 
 typedef int svgtiny_colour;
 #define svgtiny_TRANSPARENT 0x1000000
-#ifdef __riscos__
-#define svgtiny_RGB(r, g, b) ((b) << 16 | (g) << 8 | (r))
-#define svgtiny_RED(c) ((c) & 0xff)
-#define svgtiny_GREEN(c) (((c) >> 8) & 0xff)
-#define svgtiny_BLUE(c) (((c) >> 16) & 0xff)
-#else
 #define svgtiny_RGB(r, g, b) ((r) << 16 | (g) << 8 | (b))
 #define svgtiny_RED(c) (((c) >> 16) & 0xff)
 #define svgtiny_GREEN(c) (((c) >> 8) & 0xff)
 #define svgtiny_BLUE(c) ((c) & 0xff)
-#endif
 
 typedef enum { svgtiny_FILL_NONZERO, svgtiny_FILL_EVENODD } svgtiny_fill_rule;
 

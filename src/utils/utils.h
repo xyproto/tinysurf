@@ -36,11 +36,6 @@
 #define ABS(x) (((x) > 0) ? (x) : (-(x)))
 #endif
 
-#ifdef __MINT__ /* avoid using GCCs builtin min/max functions */
-#undef min
-#undef max
-#endif
-
 #ifndef __cplusplus
 #ifndef min
 #define min(x, y) (((x) < (y)) ? (x) : (y))
@@ -64,20 +59,7 @@
 #define nsmkdir(dir, mode) mkdir((dir), (mode))
 #endif
 
-#if defined(__GNUC__) && (__GNUC__ < 3)
-#define FLEX_ARRAY_LEN_DECL 0
-#else
 #define FLEX_ARRAY_LEN_DECL
-#endif
-
-#if defined(__HAIKU__) || defined(__BEOS__)
-#include <stdlib.h>
-#define strtof(s, p) ((float)(strtod((s), (p))))
-#endif
-
-#if !defined(ceilf) && defined(__MINT__)
-#define ceilf(x) (float)ceil((double)x)
-#endif
 
 /**
  * Calculate length of constant C string.

@@ -57,9 +57,7 @@
 #define NSOPTION_COLOUR(NAME, DEFAULT)
 
 #include "desktop/options.h"
-#if defined(riscos)
-#include "riscos/options.h"
-#elif defined(nsgtk)
+#if defined(nsgtk)
 #include "gtk/options.h"
 #elif defined(nsframebuffer)
 #include "framebuffer/options.h"
@@ -123,9 +121,7 @@ struct nsoption_s {
 
 enum nsoption_e {
 #include "desktop/options.h"
-#if defined(riscos)
-#include "riscos/options.h"
-#elif defined(nsgtk)
+#if defined(nsgtk)
 #include "gtk/options.h"
 #elif defined(nsframebuffer)
 #include "framebuffer/options.h"

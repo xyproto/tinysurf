@@ -39,10 +39,6 @@
 #include "utils/file.h"
 #include "utils/dirent.h"
 
-#ifdef nsamiga
-#include "frontends/amiga/os3support.h"
-#endif
-
 /**
  * Generate a posix path from one or more component elemnts.
  *
