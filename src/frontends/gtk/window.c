@@ -537,6 +537,13 @@ static gboolean nsgtk_window_scroll(GtkEventControllerScroll *controller,
 }
 
 
+void nsgtk_window_scroll_page(struct gui_window *g, int direction)
+{
+	nsgtk_adjustment_scroll(g->vadj,
+				direction * gtk_adjustment_get_page_increment(
+						    g->vadj));
+}
+
 static gboolean nsgtk_window_key_pressed(GtkEventControllerKey *controller,
 					 guint keyval,
 					 guint keycode,

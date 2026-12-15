@@ -20,5 +20,6 @@
 
 bool _dom_validate_name(dom_string *name);
 bool _dom_validate_ncname(dom_string *name);
+bool _dom_validate_attribute_local_name(dom_string *name);
 
 #endif

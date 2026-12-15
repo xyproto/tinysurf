@@ -69,16 +69,20 @@ int main(int argc, char **argv)
 	nsgtk_builder_translate_preferences(builder);
 	g_assert_cmpstr(gtk_window_get_title(GTK_WINDOW(
 				gtk_builder_get_object(builder, "window"))),
-			==, "Preferences");
+			==,
+			"Preferences");
 	g_assert_cmpstr(gtk_label_get_label(GTK_LABEL(
 				gtk_builder_get_object(builder, "label"))),
-			==, "<b>Startup</b>");
+			==,
+			"<b>Startup</b>");
 	g_assert_cmpstr(gtk_widget_get_tooltip_text(GTK_WIDGET(
 				gtk_builder_get_object(builder, "label"))),
-			==, "A tooltip");
+			==,
+			"A tooltip");
 	g_assert_cmpstr(gtk_entry_get_placeholder_text(GTK_ENTRY(
 				gtk_builder_get_object(builder, "entry"))),
-			==, "Server URL");
+			==,
+			"Server URL");
 	model = GTK_TREE_MODEL(gtk_builder_get_object(builder, "list"));
 	g_assert_true(gtk_tree_model_get_iter_first(model, &iter));
 	gtk_tree_model_get(model, &iter, 0, &value, -1);
@@ -88,7 +92,8 @@ int main(int argc, char **argv)
 	gtk_tree_model_get(model, &iter, 0, &value, -1);
 	g_assert_cmpstr(value, ==, "Google");
 	g_free(value);
-	gtk_window_destroy(GTK_WINDOW(gtk_builder_get_object(builder, "window")));
+	gtk_window_destroy(
+		GTK_WINDOW(gtk_builder_get_object(builder, "window")));
 	g_object_unref(builder);
 
 	g_assert_cmpint(argc, ==, 2);
@@ -100,8 +105,8 @@ int main(int argc, char **argv)
 	g_regex_match(regex, source, 0, &match);
 	while (g_match_info_matches(match)) {
 		char *name = g_match_info_fetch(match, 1);
-		gtk_builder_cscope_add_callback_symbol(GTK_BUILDER_CSCOPE(scope),
-						       name, G_CALLBACK(callback));
+		gtk_builder_cscope_add_callback_symbol(
+			GTK_BUILDER_CSCOPE(scope), name, G_CALLBACK(callback));
 		g_free(name);
 		g_match_info_next(match, &error);
 		g_assert_no_error(error);
@@ -115,20 +120,26 @@ int main(int argc, char **argv)
 	g_assert_true(gtk_builder_add_from_file(builder, argv[1], &error));
 	g_assert_no_error(error);
 	nsgtk_builder_translate_preferences(builder);
-	g_assert_cmpstr(gtk_window_get_title(GTK_WINDOW(
-				gtk_builder_get_object(builder, "dialogPreferences"))),
-			==, "Preferences");
+	g_assert_cmpstr(gtk_window_get_title(GTK_WINDOW(gtk_builder_get_object(
+				builder, "dialogPreferences"))),
+			==,
+			"Preferences");
 	g_assert_cmpstr(gtk_label_get_label(GTK_LABEL(
 				gtk_builder_get_object(builder, "label36"))),
-			==, "Network");
+			==,
+			"Network");
 	g_assert_cmpstr(gtk_label_get_label(GTK_LABEL(
 				gtk_builder_get_object(builder, "label37"))),
-			==, "<b>HTTP Proxy</b>");
-	g_assert_cmpstr(gtk_label_get_label(GTK_LABEL(gtk_frame_get_label_widget(
-				GTK_FRAME(gtk_builder_get_object(
-					builder, "frame_secure_dns"))))),
-			==, "Secure DNS");
-	model = GTK_TREE_MODEL(gtk_builder_get_object(builder, "liststore_secure_dns"));
+			==,
+			"<b>HTTP Proxy</b>");
+	g_assert_cmpstr(
+		gtk_label_get_label(GTK_LABEL(gtk_frame_get_label_widget(
+			GTK_FRAME(gtk_builder_get_object(
+				builder, "frame_secure_dns"))))),
+		==,
+		"Secure DNS");
+	model = GTK_TREE_MODEL(
+		gtk_builder_get_object(builder, "liststore_secure_dns"));
 	g_assert_true(gtk_tree_model_get_iter_first(model, &iter));
 	g_assert_true(gtk_tree_model_iter_next(model, &iter));
 	gtk_tree_model_get(model, &iter, 0, &value, -1);

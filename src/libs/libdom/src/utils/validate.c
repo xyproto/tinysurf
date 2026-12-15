@@ -92,6 +92,36 @@ static bool is_name_char(uint32_t ch)
  * \param name  The name need to be tested
  * \return true if ::name is valid, false otherwise.
  */
+bool _dom_validate_attribute_local_name(dom_string *name)
+{
+	const uint8_t *s;
+	size_t i, slen;
+
+	if (name == NULL)
+		return false;
+
+	s = (const uint8_t *)dom_string_data(name);
+	slen = dom_string_byte_length(name);
+	if (slen == 0)
+		return false;
+
+	for (i = 0; i < slen; i++) {
+		switch (s[i]) {
+		case '\0':
+		case '\t':
+		case '\n':
+		case '\f':
+		case '\r':
+		case ' ':
+		case '/':
+		case '=':
+		case '>':
+			return false;
+		}
+	}
+	return true;
+}
+
 bool _dom_validate_name(dom_string *name)
 {
 	uint32_t ch;

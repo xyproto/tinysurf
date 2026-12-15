@@ -3013,6 +3013,35 @@ static void next_throbber_frame(void *p)
 /**
  * connect signal handlers to a gtk toolbar item
  */
+static gboolean url_entry_key_pressed_cb(GtkEventControllerKey *controller,
+					 guint keyval,
+					 guint keycode,
+					 GdkModifierType state,
+					 gpointer data)
+{
+	struct nsgtk_toolbar *tb = data;
+	int direction;
+
+	if ((state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK | GDK_ALT_MASK)) != 0)
+		return FALSE;
+
+	switch (keyval) {
+	case GDK_KEY_Page_Up:
+	case GDK_KEY_KP_Page_Up:
+		direction = -1;
+		break;
+	case GDK_KEY_Page_Down:
+	case GDK_KEY_KP_Page_Down:
+		direction = 1;
+		break;
+	default:
+		return FALSE;
+	}
+
+	nsgtk_window_scroll_page(tb->get_ctx, direction);
+	return TRUE;
+}
+
 static nserror
 toolbar_connect_signal(struct nsgtk_toolbar *tb, nsgtk_toolbar_button itemid)
 {
@@ -3044,6 +3073,16 @@ toolbar_connect_signal(struct nsgtk_toolbar *tb, nsgtk_toolbar_button itemid)
 				 "icon-release",
 				 G_CALLBACK(url_entry_icon_release_cb),
 				 tb);
+
+		{
+			GtkEventController *keys =
+				gtk_event_controller_key_new();
+			g_signal_connect(keys,
+					 "key-pressed",
+					 G_CALLBACK(url_entry_key_pressed_cb),
+					 tb);
+			gtk_widget_add_controller(GTK_WIDGET(entry), keys);
+		}
 
 		nsgtk_completion_connect_signals(entry,
 						 tb->get_bw,

@@ -2891,6 +2891,26 @@ static nserror llcache_fetch_timeout(llcache_object *object)
  * \return NSERROR_OK with \a lst_out and \a lst_len_out updated or
  *         error code.
  */
+static bool llcache__store_data_held(const llcache_object *object)
+{
+	const llcache_object *lists[2] = {llcache->cached_objects,
+					  llcache->uncached_objects};
+	const llcache_object *other;
+
+	for (size_t i = 0; i < 2; i++) {
+		for (other = lists[i]; other != NULL; other = other->next) {
+			if ((other != object) &&
+			    (other->store_state == LLCACHE_STATE_DISC) &&
+			    (other->source_data != NULL) &&
+			    nsurl_compare(
+				    other->url, object->url, NSURL_COMPLETE)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static nserror
 build_candidate_list(struct llcache_object ***lst_out, int *lst_len_out)
 {
@@ -2924,7 +2944,8 @@ build_candidate_list(struct llcache_object ***lst_out, int *lst_len_out)
 		if ((object->candidate_count == 0) &&
 		    (object->fetch.fetch == NULL) &&
 		    (object->store_state == LLCACHE_STATE_RAM) &&
-		    (remaining_lifetime > llcache->minimum_lifetime)) {
+		    (remaining_lifetime > llcache->minimum_lifetime) &&
+		    !llcache__store_data_held(object)) {
 			lst[lst_len] = object;
 			lst_len++;
 			if (lst_len == MAX_PERSIST_PER_RUN)

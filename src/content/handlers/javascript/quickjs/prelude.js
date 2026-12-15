@@ -229,6 +229,18 @@
     ["pattern", "min", "max", "step", "formAction", "formEnctype", "formMethod", "formTarget"].forEach(function (name) {
         reflectString(global.HTMLInputElement, name, name.toLowerCase());
     });
+    reflectBool(global.HTMLScriptElement, "noModule", "nomodule");
+    reflectString(global.HTMLScriptElement, "integrity", "integrity");
+    reflectString(global.HTMLScriptElement, "referrerPolicy", "referrerpolicy");
+    accessor(global.HTMLScriptElement, "crossOrigin", function () {
+        return this.getAttribute("crossorigin");
+    }, function (v) {
+        if (v === null) {
+            this.removeAttribute("crossorigin");
+        } else {
+            this.setAttribute("crossorigin", String(v));
+        }
+    });
     reflectBool(global.HTMLInputElement, "multiple", "multiple");
     reflectBool(global.HTMLInputElement, "formNoValidate", "formnovalidate");
     reflectBool(global.HTMLSelectElement, "multiple", "multiple");
@@ -6136,13 +6148,35 @@
         Object.defineProperty(Ctor, "name", { value: name });
         defineMissing(global, name, Ctor);
     }
+    function makeEntry(name, fields) {
+        var Entry = function (init) {
+            if (!new.target) {
+                throw new TypeError("Constructor " + name + " requires 'new'");
+            }
+            Object.defineProperty(this, "_init", { value: init || {} });
+        };
+        fields.forEach(function (field) {
+            Object.defineProperty(Entry.prototype, field, {
+                get: function () { return this._init[field]; },
+                configurable: true,
+                enumerable: true
+            });
+        });
+        Object.defineProperty(Entry.prototype, Symbol.toStringTag, { value: name, configurable: true });
+        Object.defineProperty(Entry, "name", { value: name });
+        defineMissing(global, name, Entry);
+        return Entry;
+    }
+    var IntersectionEntry = makeEntry("IntersectionObserverEntry", ["target", "isIntersecting", "intersectionRatio", "boundingClientRect", "intersectionRect", "rootBounds", "time"]);
+    var ResizeEntry = makeEntry("ResizeObserverEntry", ["target", "contentRect", "borderBoxSize", "contentBoxSize", "devicePixelContentBoxSize"]);
     makeObserver("IntersectionObserver", function (target) {
         var rect = new DOMRect(0, 0, 0, 0);
-        return { target: target, isIntersecting: true, intersectionRatio: 1, boundingClientRect: rect, intersectionRect: rect, rootBounds: null, time: Date.now() };
+        return new IntersectionEntry({ target: target, isIntersecting: true, intersectionRatio: 1, boundingClientRect: rect, intersectionRect: rect, rootBounds: null, time: Date.now() });
     });
     makeObserver("ResizeObserver", function (target) {
         var rect = new DOMRect(0, 0, 0, 0);
-        return { target: target, contentRect: rect, borderBoxSize: [{ inlineSize: 0, blockSize: 0 }], contentBoxSize: [{ inlineSize: 0, blockSize: 0 }] };
+        var size = [{ inlineSize: 0, blockSize: 0 }];
+        return new ResizeEntry({ target: target, contentRect: rect, borderBoxSize: size, contentBoxSize: size, devicePixelContentBoxSize: size });
     });
 
     function blobBytes(parts) {

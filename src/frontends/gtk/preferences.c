@@ -163,13 +163,16 @@ nsgtk_preferences_comboProxyType_changed(GtkComboBox *combo,
 G_MODULE_EXPORT void
 nsgtk_preferences_comboProxyType_realize(GtkWidget *widget, gpointer user_data);
 G_MODULE_EXPORT void
-nsgtk_preferences_comboSecureDns_changed(GtkComboBox *combo, gpointer user_data);
+nsgtk_preferences_comboSecureDns_changed(GtkComboBox *combo,
+					 gpointer user_data);
 G_MODULE_EXPORT void
 nsgtk_preferences_comboSecureDns_realize(GtkWidget *widget, gpointer user_data);
 G_MODULE_EXPORT void
-nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable, gpointer user_data);
+nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable,
+					    gpointer user_data);
 G_MODULE_EXPORT void
-nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget, gpointer user_data);
+nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget,
+					    gpointer user_data);
 G_MODULE_EXPORT void
 nsgtk_preferences_comboboxLoadImages_changed(GtkComboBox *combo,
 					     gpointer user_data);
@@ -283,13 +286,15 @@ nsgtk_preferences_comboSecureDns_changed(GtkComboBox *combo, gpointer user_data)
 G_MODULE_EXPORT void
 nsgtk_preferences_comboSecureDns_realize(GtkWidget *widget, gpointer user_data)
 {
-	gtk_combo_box_set_active(GTK_COMBO_BOX(widget), nsoption_int(secure_dns));
+	gtk_combo_box_set_active(GTK_COMBO_BOX(widget),
+				 nsoption_int(secure_dns));
 	gtk_widget_set_sensitive(GTK_WIDGET(ppref.entrySecureDnsUrl),
 				 nsoption_int(secure_dns) == 2);
 }
 
 G_MODULE_EXPORT void
-nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable, gpointer user_data)
+nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable,
+					    gpointer user_data)
 {
 	const char *text = gtk_editable_get_text(editable);
 
@@ -302,7 +307,8 @@ nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable, gpointer user
 }
 
 G_MODULE_EXPORT void
-nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget, gpointer user_data)
+nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget,
+					    gpointer user_data)
 {
 	const char *url = nsoption_charp(secure_dns_url);
 	gtk_editable_set_text(GTK_EDITABLE(widget), url != NULL ? url : "");

@@ -673,6 +673,12 @@ static void html_module_loaded(void *pw)
 	NSLOG(tinysurf, INFO, "%d fetches active", c->base.active);
 	if (c->conversion_begun == false && html_can_begin_conversion(c)) {
 		html_begin_conversion(c);
+	} else if (c->conversion_begun && c->base.active == 0) {
+		if (content__get_status(&c->base) == CONTENT_STATUS_LOADING) {
+			html_finish_conversion(c);
+		} else {
+			html_proceed_to_done(c);
+		}
 	}
 }
 

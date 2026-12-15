@@ -304,7 +304,8 @@ bool fetch_curl_doh_url_valid(const char *doh_url)
 	url = curl_url();
 	if (url == NULL)
 		return false;
-	urlcode = curl_url_set(url, CURLUPART_URL, doh_url, CURLU_DISALLOW_USER);
+	urlcode = curl_url_set(
+		url, CURLUPART_URL, doh_url, CURLU_DISALLOW_USER);
 	if (urlcode == CURLUE_OK)
 		urlcode = curl_url_get(url, CURLUPART_SCHEME, &scheme, 0);
 	valid = urlcode == CURLUE_OK && strcmp(scheme, "https") == 0;
@@ -2215,7 +2216,9 @@ nserror fetch_curl_register(void)
 				"dns.quad9.net:443:9.9.9.9,149.112.112.112,"
 				"[2620:fe::fe],[2620:fe::9]");
 			if (fetch_doh_resolve == NULL) {
-				NSLOG(tinysurf, ERROR, "Unable to configure Secure DNS");
+				NSLOG(tinysurf,
+				      ERROR,
+				      "Unable to configure Secure DNS");
 				goto curl_easy_setopt_failed;
 			}
 			SETOPT(CURLOPT_RESOLVE, fetch_doh_resolve);
@@ -2227,12 +2230,16 @@ nserror fetch_curl_register(void)
 		}
 
 		if (!fetch_curl_doh_url_valid(doh_url)) {
-			NSLOG(tinysurf, ERROR, "Secure DNS requires a valid HTTPS URL");
+			NSLOG(tinysurf,
+			      ERROR,
+			      "Secure DNS requires a valid HTTPS URL");
 			goto curl_easy_setopt_failed;
 		}
 		SETOPT(CURLOPT_DOH_URL, doh_url);
 #else
-		NSLOG(tinysurf, ERROR, "Secure DNS requires libcurl 7.62.0 or later");
+		NSLOG(tinysurf,
+		      ERROR,
+		      "Secure DNS requires libcurl 7.62.0 or later");
 		goto curl_easy_setopt_failed;
 #endif
 	}

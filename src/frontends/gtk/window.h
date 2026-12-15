@@ -81,6 +81,8 @@ void nsgtk_window_destroy_browser(struct gui_window *gw);
  */
 nserror nsgtk_window_search_toggle(struct gui_window *gw);
 
+void nsgtk_window_scroll_page(struct gui_window *gw, int direction);
+
 /**
  * get gtk layout from gui handle
  *
