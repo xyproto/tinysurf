@@ -23,7 +23,9 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
+#include "utils/messages.h"
 #include "gtk/compat.h"
 
 GdkTexture *nsgtk_texture_new_for_pixbuf(GdkPixbuf *pixbuf)
@@ -462,3 +464,64 @@ guint nsgtk_builder_add_from_resource(GtkBuilder *builder,
 {
 	return gtk_builder_add_from_resource(builder, resource_path, error);
 }
+
+G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+void nsgtk_builder_translate_preferences(GtkBuilder *builder)
+{
+	static const char *properties[] = {
+		"label", "title", "tooltip-text", "placeholder-text"
+	};
+	GSList *objects = gtk_builder_get_objects(builder);
+
+	for (GSList *item = objects; item != NULL; item = item->next) {
+		GObject *object = item->data;
+
+		if (GTK_IS_WIDGET(object)) {
+			for (size_t i = 0; i < G_N_ELEMENTS(properties); i++) {
+				GParamSpec *property = g_object_class_find_property(
+					G_OBJECT_GET_CLASS(object), properties[i]);
+				char *value = NULL;
+				const char *translated;
+
+				if (property == NULL ||
+				    G_PARAM_SPEC_VALUE_TYPE(property) != G_TYPE_STRING ||
+				    !(property->flags & G_PARAM_READABLE) ||
+				    !(property->flags & G_PARAM_WRITABLE))
+					continue;
+				g_object_get(object, properties[i], &value, NULL);
+				if (value != NULL) {
+					translated = messages_get(value);
+					if (strcmp(value, translated) != 0)
+						g_object_set(object, properties[i],
+							     translated, NULL);
+					g_free(value);
+				}
+			}
+		} else if (GTK_IS_LIST_STORE(object)) {
+			GtkTreeModel *model = GTK_TREE_MODEL(object);
+			GtkTreeIter iter;
+			gboolean valid = gtk_tree_model_get_iter_first(model, &iter);
+
+			while (valid) {
+				for (int col = 0;
+				     col < gtk_tree_model_get_n_columns(model); col++) {
+					char *value = NULL;
+
+					if (gtk_tree_model_get_column_type(model, col) !=
+					    G_TYPE_STRING)
+						continue;
+					gtk_tree_model_get(model, &iter, col, &value, -1);
+					if (value != NULL &&
+					    g_str_has_prefix(value, "preferences"))
+						gtk_list_store_set(GTK_LIST_STORE(object),
+								   &iter, col,
+								   messages_get(value), -1);
+					g_free(value);
+				}
+				valid = gtk_tree_model_iter_next(model, &iter);
+			}
+		}
+	}
+	g_slist_free(objects);
+}
+G_GNUC_END_IGNORE_DEPRECATIONS

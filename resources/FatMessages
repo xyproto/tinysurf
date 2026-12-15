@@ -5358,6 +5358,43 @@ it.gtk.preferencesNetworkTabtitle:Rete
 nl.gtk.preferencesNetworkTabtitle:Netwerk
 zh_CN.gtk.preferencesNetworkTabtitle:网络
 
+en.gtk.preferencesSecureDns:Secure DNS (DNS over HTTPS)
+de.gtk.preferencesSecureDns:Sicheres DNS (DNS über HTTPS)
+fr.gtk.preferencesSecureDns:DNS sécurisé (DNS sur HTTPS)
+it.gtk.preferencesSecureDns:DNS sicuro (DNS su HTTPS)
+nl.gtk.preferencesSecureDns:Beveiligde DNS (DNS via HTTPS)
+zh_CN.gtk.preferencesSecureDns:安全 DNS（DNS over HTTPS）
+en.gtk.preferencesSecureDnsSystem:System DNS
+de.gtk.preferencesSecureDnsSystem:System-DNS
+fr.gtk.preferencesSecureDnsSystem:DNS du système
+it.gtk.preferencesSecureDnsSystem:DNS di sistema
+nl.gtk.preferencesSecureDnsSystem:Systeem-DNS
+zh_CN.gtk.preferencesSecureDnsSystem:系统 DNS
+en.gtk.preferencesSecureDnsQuad9:Quad9
+de.gtk.preferencesSecureDnsQuad9:Quad9
+fr.gtk.preferencesSecureDnsQuad9:Quad9
+it.gtk.preferencesSecureDnsQuad9:Quad9
+nl.gtk.preferencesSecureDnsQuad9:Quad9
+zh_CN.gtk.preferencesSecureDnsQuad9:Quad9
+en.gtk.preferencesSecureDnsCustom:Custom
+de.gtk.preferencesSecureDnsCustom:Benutzerdefiniert
+fr.gtk.preferencesSecureDnsCustom:Personnalisé
+it.gtk.preferencesSecureDnsCustom:Personalizzato
+nl.gtk.preferencesSecureDnsCustom:Aangepast
+zh_CN.gtk.preferencesSecureDnsCustom:自定义
+en.gtk.preferencesSecureDnsUrl:HTTPS DNS server URL
+de.gtk.preferencesSecureDnsUrl:HTTPS-URL des DNS-Servers
+fr.gtk.preferencesSecureDnsUrl:URL HTTPS du serveur DNS
+it.gtk.preferencesSecureDnsUrl:URL HTTPS del server DNS
+nl.gtk.preferencesSecureDnsUrl:HTTPS-adres van de DNS-server
+zh_CN.gtk.preferencesSecureDnsUrl:DNS 服务器的 HTTPS 地址
+en.gtk.preferencesSecureDnsHint:Restart TinySurf to apply changes. Custom server URLs must be valid HTTPS URLs; correct invalid entries before closing. System DNS may be used to find a custom server or proxy; proxies may resolve sites themselves.
+de.gtk.preferencesSecureDnsHint:Starten Sie TinySurf neu, um Änderungen anzuwenden. Benutzerdefinierte Server benötigen eine gültige HTTPS-URL; korrigieren Sie ungültige Eingaben vor dem Schließen. Zum Auffinden eines Servers oder Proxys kann System-DNS verwendet werden; Proxys können Namen selbst auflösen.
+fr.gtk.preferencesSecureDnsHint:Redémarrez TinySurf pour appliquer les modifications. Les serveurs personnalisés nécessitent une URL HTTPS valide ; corrigez les entrées invalides avant de fermer. Le DNS système peut servir à trouver un serveur ou un proxy ; les proxys peuvent résoudre les noms eux-mêmes.
+it.gtk.preferencesSecureDnsHint:Riavvia TinySurf per applicare le modifiche. I server personalizzati richiedono un URL HTTPS valido; correggi le voci non valide prima di chiudere. Il DNS di sistema può essere usato per trovare un server o un proxy; i proxy possono risolvere i nomi autonomamente.
+nl.gtk.preferencesSecureDnsHint:Herstart TinySurf om wijzigingen toe te passen. Aangepaste servers vereisen een geldig HTTPS-adres; corrigeer ongeldige invoer vóór het sluiten. Systeem-DNS kan worden gebruikt om een server of proxy te vinden; proxy's kunnen namen zelf opzoeken.
+zh_CN.gtk.preferencesSecureDnsHint:重新启动 TinySurf 以应用更改。自定义服务器必须使用有效的 HTTPS 地址；关闭前请更正无效输入。查找自定义服务器或代理时可能使用系统 DNS；代理也可能自行解析网站名称。
+
 en.gtk.preferencesProxy:<b>HTTP Proxy</b>
 de.gtk.preferencesProxy:<b>HTTP Proxy</b>
 fr.gtk.preferencesProxy:<b>Proxy HTTP</b>
@@ -5427,6 +5464,13 @@ fr.gtk.preferencesProxyUsernameTooltip:Nom d’utilisateur pour accéder au prox
 it.gtk.preferencesProxyUsernameTooltip:Nome utente per l'accesso al Proxy.
 nl.gtk.preferencesProxyUsernameTooltip:Gebruikersnaam voor toegang tot de proxy.
 zh_CN.gtk.preferencesProxyUsernameTooltip:访问代理服务器的用户名。
+
+en.gtk.preferencesProxyPasswordTooltip:Password to access the proxy.
+de.gtk.preferencesProxyPasswordTooltip:Passwort für die Verbindung zum Proxy.
+fr.gtk.preferencesProxyPasswordTooltip:Mot de passe pour accéder au proxy.
+it.gtk.preferencesProxyPasswordTooltip:Password per accedere al proxy.
+nl.gtk.preferencesProxyPasswordTooltip:Wachtwoord voor toegang tot de proxy.
+zh_CN.gtk.preferencesProxyPasswordTooltip:访问代理服务器的密码。
 
 en.gtk.preferencesProxyNoproxyTooltip:Comma separated list of host names that should not be proxied.
 de.gtk.preferencesProxyNoproxyTooltip:Liste von Hosts, die kein Proxy sein sollen. Komma trennt Einträge.

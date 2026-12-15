@@ -23,6 +23,10 @@
 #ifndef TINYSURF_CONTENT_FETCHERS_FETCH_CURL_H
 #define TINYSURF_CONTENT_FETCHERS_FETCH_CURL_H
 
+#include <stdbool.h>
+
+bool fetch_curl_doh_url_valid(const char *doh_url);
+
 /**
  * Register curl scheme handler.
  *

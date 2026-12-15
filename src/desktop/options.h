@@ -60,6 +60,9 @@ NSOPTION_STRING(http_proxy_auth_pass, NULL)
 /** Proxy omission list */
 NSOPTION_STRING(http_proxy_noproxy, "localhost")
 
+NSOPTION_INTEGER(secure_dns, 0)
+NSOPTION_STRING(secure_dns_url, "https://dns.quad9.net/dns-query")
+
 /** Default treeview font size (unit: 0.1pt) */
 NSOPTION_INTEGER(treeview_font_size, 110)
 

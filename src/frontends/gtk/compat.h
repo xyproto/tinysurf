@@ -197,5 +197,6 @@ char *nsgtk_save_file_choose(GtkWindow *parent,
 guint nsgtk_builder_add_from_resource(GtkBuilder *builder,
 				      const gchar *resource_path,
 				      GError **error);
+void nsgtk_builder_translate_preferences(GtkBuilder *builder);
 
 #endif /* TINYSURF_GTK_COMPAT_H */

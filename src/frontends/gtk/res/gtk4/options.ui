@@ -1281,6 +1281,50 @@
                       </object>
                     </child>
                     <child>
+                      <object class="GtkFrame" id="frame_secure_dns">
+                        <child>
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">6</property>
+                            <property name="margin-top">6</property>
+                            <property name="margin-bottom">6</property>
+                            <property name="margin-start">12</property>
+                            <property name="margin-end">12</property>
+                            <child>
+                              <object class="GtkComboBox" id="comboSecureDns">
+                                <property name="model">liststore_secure_dns</property>
+                                <signal name="changed" handler="nsgtk_preferences_comboSecureDns_changed" swapped="no" />
+                                <signal name="realize" handler="nsgtk_preferences_comboSecureDns_realize" swapped="no" />
+                                <child>
+                                  <object class="GtkCellRendererText" />
+                                  <attributes><attribute name="text">0</attribute></attributes>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkEntry" id="entrySecureDnsUrl">
+                                <property name="placeholder-text" translatable="1">preferencesSecureDnsUrl</property>
+                                <signal name="changed" handler="nsgtk_preferences_entrySecureDnsUrl_changed" swapped="no" />
+                                <signal name="realize" handler="nsgtk_preferences_entrySecureDnsUrl_realize" swapped="no" />
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel">
+                                <property name="label" translatable="1">preferencesSecureDnsHint</property>
+                                <property name="wrap">1</property>
+                                <property name="xalign">0</property>
+                              </object>
+                            </child>
+                          </object>
+                        </child>
+                        <child type="label">
+                          <object class="GtkLabel">
+                            <property name="label" translatable="1">preferencesSecureDns</property>
+                          </object>
+                        </child>
+                      </object>
+                    </child>
+                    <child>
                       <object class="GtkFrame" id="frame_network_fetching">
                         <child>
                           <object class="GtkBox" id="alignment16">
@@ -1786,6 +1830,14 @@
       <row>
         <col id="0" translatable="yes">preferencesImageLoadNone</col>
       </row>
+    </data>
+  </object>
+  <object class="GtkListStore" id="liststore_secure_dns">
+    <columns><column type="gchararray" /></columns>
+    <data>
+      <row><col id="0" translatable="yes">preferencesSecureDnsSystem</col></row>
+      <row><col id="0" translatable="yes">preferencesSecureDnsQuad9</col></row>
+      <row><col id="0" translatable="yes">preferencesSecureDnsCustom</col></row>
     </data>
   </object>
   <object class="GtkListStore" id="liststore_proxy_type">

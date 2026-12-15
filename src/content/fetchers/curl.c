@@ -271,6 +271,8 @@ static CURLM *fetch_curl_multi;
 /** Curl handle with default options set; not used for transfers. */
 static CURL *fetch_blank_curl;
 
+static struct curl_slist *fetch_doh_resolve;
+
 /** Ring of cached handles */
 static struct cache_handle *curl_handle_ring = 0;
 
@@ -288,6 +290,31 @@ static char fetch_proxy_userpwd[100];
 
 /** Interlock to prevent initiation during callbacks */
 static bool inside_curl = false;
+
+bool fetch_curl_doh_url_valid(const char *doh_url)
+{
+#if LIBCURL_VERSION_NUM >= 0x073e00
+	CURLU *url;
+	CURLUcode urlcode;
+	char *scheme = NULL;
+	bool valid;
+
+	if (doh_url == NULL)
+		return false;
+	url = curl_url();
+	if (url == NULL)
+		return false;
+	urlcode = curl_url_set(url, CURLUPART_URL, doh_url, CURLU_DISALLOW_USER);
+	if (urlcode == CURLUE_OK)
+		urlcode = curl_url_get(url, CURLUPART_SCHEME, &scheme, 0);
+	valid = urlcode == CURLUE_OK && strcmp(scheme, "https") == 0;
+	curl_free(scheme);
+	curl_url_cleanup(url);
+	return valid;
+#else
+	return false;
+#endif
+}
 
 
 /**
@@ -333,6 +360,8 @@ static void fetch_curl_finalise(lwc_string *scheme)
 			      INFO,
 			      "curl_multi_cleanup failed: ignoring");
 
+		curl_slist_free_all(fetch_doh_resolve);
+		fetch_doh_resolve = NULL;
 		curl_global_cleanup();
 
 		NSLOG(tinysurf, DEBUG, "Cleaning up SSL cert chain hashmap");
@@ -834,6 +863,9 @@ fetch_curl_sslctxfun(CURL *curl_handle, void *_sslctx, void *parm)
 	SSL_CTX *sslctx = _sslctx;
 	long options = SSL_OP_ALL | SSL_OP_NO_SSLv2 | SSL_OP_NO_SSLv3 |
 		       SSL_OP_NO_TLSv1 | SSL_OP_NO_TLSv1_1;
+
+	if (curl_handle != f->curl_handle)
+		return CURLE_OK;
 
 	/* set verify callback for each certificate in chain */
 	SSL_CTX_set_verify(sslctx, SSL_VERIFY_PEER, fetch_curl_verify_callback);
@@ -2171,6 +2203,39 @@ nserror fetch_curl_register(void)
 	SETOPT(CURLOPT_CONNECTTIMEOUT, (long)nsoption_uint(curl_fetch_timeout));
 	SETOPT(CURLOPT_OPENSOCKETFUNCTION, fetch_curl_socket_open);
 	SETOPT(CURLOPT_CLOSESOCKETFUNCTION, fetch_curl_socket_close);
+
+	if (nsoption_int(secure_dns) != 0) {
+#if LIBCURL_VERSION_NUM >= 0x073e00
+		const char *doh_url;
+
+		if (nsoption_int(secure_dns) == 1) {
+			doh_url = "https://dns.quad9.net/dns-query";
+			fetch_doh_resolve = curl_slist_append(
+				NULL,
+				"dns.quad9.net:443:9.9.9.9,149.112.112.112,"
+				"[2620:fe::fe],[2620:fe::9]");
+			if (fetch_doh_resolve == NULL) {
+				NSLOG(tinysurf, ERROR, "Unable to configure Secure DNS");
+				goto curl_easy_setopt_failed;
+			}
+			SETOPT(CURLOPT_RESOLVE, fetch_doh_resolve);
+		} else if (nsoption_int(secure_dns) == 2) {
+			doh_url = nsoption_charp(secure_dns_url);
+		} else {
+			NSLOG(tinysurf, ERROR, "Invalid Secure DNS provider");
+			goto curl_easy_setopt_failed;
+		}
+
+		if (!fetch_curl_doh_url_valid(doh_url)) {
+			NSLOG(tinysurf, ERROR, "Secure DNS requires a valid HTTPS URL");
+			goto curl_easy_setopt_failed;
+		}
+		SETOPT(CURLOPT_DOH_URL, doh_url);
+#else
+		NSLOG(tinysurf, ERROR, "Secure DNS requires libcurl 7.62.0 or later");
+		goto curl_easy_setopt_failed;
+#endif
+	}
 
 	if (nsoption_charp(ca_bundle) &&
 	    strcmp(nsoption_charp(ca_bundle), "")) {

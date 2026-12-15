@@ -28,6 +28,7 @@
 #include "utils/nsurl.h"
 #include "tinysurf/browser_window.h"
 #include "desktop/searchweb.h"
+#include "content/fetchers/curl.h"
 
 #include "gtk/compat.h"
 #include "gtk/toolbar_items.h"
@@ -52,6 +53,7 @@ struct ppref {
 	GtkEntry *entryProxyUser;
 	GtkEntry *entryProxyPassword;
 	GtkEntry *entryProxyNoproxy;
+	GtkEntry *entrySecureDnsUrl;
 	GtkSpinButton *spinProxyPort;
 
 	/* dynamic list stores */
@@ -161,6 +163,14 @@ nsgtk_preferences_comboProxyType_changed(GtkComboBox *combo,
 G_MODULE_EXPORT void
 nsgtk_preferences_comboProxyType_realize(GtkWidget *widget, gpointer user_data);
 G_MODULE_EXPORT void
+nsgtk_preferences_comboSecureDns_changed(GtkComboBox *combo, gpointer user_data);
+G_MODULE_EXPORT void
+nsgtk_preferences_comboSecureDns_realize(GtkWidget *widget, gpointer user_data);
+G_MODULE_EXPORT void
+nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable, gpointer user_data);
+G_MODULE_EXPORT void
+nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget, gpointer user_data);
+G_MODULE_EXPORT void
 nsgtk_preferences_comboboxLoadImages_changed(GtkComboBox *combo,
 					     gpointer user_data);
 G_MODULE_EXPORT void
@@ -257,6 +267,46 @@ TOGGLEBUTTON_SIGNALS(checkCompressPDF, enable_PDF_compression)
 TOGGLEBUTTON_SIGNALS(checkPasswordPDF, enable_PDF_password)
 
 /********* Network **********/
+
+G_MODULE_EXPORT void
+nsgtk_preferences_comboSecureDns_changed(GtkComboBox *combo, gpointer user_data)
+{
+	int selected = gtk_combo_box_get_active(combo);
+
+	if (selected < 0 || selected > 2)
+		return;
+	nsoption_set_int(secure_dns, selected);
+	gtk_widget_set_sensitive(GTK_WIDGET(ppref.entrySecureDnsUrl),
+				 selected == 2);
+}
+
+G_MODULE_EXPORT void
+nsgtk_preferences_comboSecureDns_realize(GtkWidget *widget, gpointer user_data)
+{
+	gtk_combo_box_set_active(GTK_COMBO_BOX(widget), nsoption_int(secure_dns));
+	gtk_widget_set_sensitive(GTK_WIDGET(ppref.entrySecureDnsUrl),
+				 nsoption_int(secure_dns) == 2);
+}
+
+G_MODULE_EXPORT void
+nsgtk_preferences_entrySecureDnsUrl_changed(GtkEditable *editable, gpointer user_data)
+{
+	const char *text = gtk_editable_get_text(editable);
+
+	if (fetch_curl_doh_url_valid(text)) {
+		gtk_widget_remove_css_class(GTK_WIDGET(editable), "error");
+		nsoption_set_charp(secure_dns_url, strdup(text));
+	} else {
+		gtk_widget_add_css_class(GTK_WIDGET(editable), "error");
+	}
+}
+
+G_MODULE_EXPORT void
+nsgtk_preferences_entrySecureDnsUrl_realize(GtkWidget *widget, gpointer user_data)
+{
+	const char *url = nsoption_charp(secure_dns_url);
+	gtk_editable_set_text(GTK_EDITABLE(widget), url != NULL ? url : "");
+}
 
 /* HTTP proxy */
 static void set_proxy_widgets_sensitivity(int proxyval, struct ppref *priv)
@@ -1035,6 +1085,13 @@ nsgtk_preferences_dialogPreferences_closerequest(GtkWindow *dlg,
 {
 	char *choices = NULL;
 
+	if (nsoption_int(secure_dns) == 2 &&
+	    !fetch_curl_doh_url_valid(gtk_editable_get_text(
+		    GTK_EDITABLE(ppref.entrySecureDnsUrl)))) {
+		gtk_widget_grab_focus(GTK_WIDGET(ppref.entrySecureDnsUrl));
+		return TRUE;
+	}
+
 	tinysurf_mkpath(&choices, NULL, 2, nsgtk_config_home, "Choices");
 	if (choices != NULL) {
 		nsoption_write(choices, NULL, NULL);
@@ -1078,6 +1135,8 @@ GtkWidget *nsgtk_preferences(struct browser_window *bw, GtkWindow *parent)
 		return NULL;
 	}
 
+	nsgtk_builder_translate_preferences(preferences_builder);
+
 	priv->dialog = gtk_builder_get_object(preferences_builder,
 					      "dialogPreferences");
 	if (priv->dialog == NULL) {
@@ -1102,6 +1161,7 @@ GtkWidget *nsgtk_preferences(struct browser_window *bw, GtkWindow *parent)
 	priv->entryProxyUser = GB(ENTRY, entryProxyUser);
 	priv->entryProxyPassword = GB(ENTRY, entryProxyPassword);
 	priv->entryProxyNoproxy = GB(ENTRY, entryProxyNoproxy);
+	priv->entrySecureDnsUrl = GB(ENTRY, entrySecureDnsUrl);
 #undef GB
 
 

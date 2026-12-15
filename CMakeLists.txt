@@ -207,6 +207,15 @@ add_subdirectory(src)
 
 if(BUILD_TESTING)
   enable_testing()
+  add_executable(test_gtk_preferences_labels
+    test/gtk_preferences_labels.c src/frontends/gtk/compat.c)
+  target_include_directories(test_gtk_preferences_labels PRIVATE
+    ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/include
+    ${PROJECT_SOURCE_DIR}/src/frontends)
+  target_link_libraries(test_gtk_preferences_labels PRIVATE PkgConfig::GTK)
+  add_test(NAME gtk_preferences_labels COMMAND test_gtk_preferences_labels
+    ${PROJECT_SOURCE_DIR}/src/frontends/gtk/res/gtk4/options.ui)
+  set_tests_properties(gtk_preferences_labels PROPERTIES SKIP_RETURN_CODE 77)
   pkg_check_modules(CHECK IMPORTED_TARGET check)
   if(CHECK_FOUND)
     add_subdirectory(test)
@@ -214,6 +223,12 @@ if(BUILD_TESTING)
     message(STATUS "check not found, unit tests disabled")
   endif()
   if(TINYSURF_BUILD_HEADLESS)
+    find_program(TINYSURF_OPENSSL_EXECUTABLE openssl)
+    if(TINYSURF_OPENSSL_EXECUTABLE)
+      add_test(NAME secure_dns
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/test/secure_dns.py
+          $<TARGET_FILE:tinysurf-headless> ${TINYSURF_OPENSSL_EXECUTABLE})
+    endif()
     file(GLOB browser_tests CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/test/browser/*.html)
     foreach(page ${browser_tests})
       get_filename_component(name ${page} NAME_WE)
