@@ -548,8 +548,8 @@ get_key_value(char *line, int linelen, char **key_out, char **value_out)
 		return NSERROR_INVALID;
 	}
 
-	/* remove delimiter from value */
-	if (line[linelen - 1] == '\n') {
+	while (linelen > 0 &&
+	       (line[linelen - 1] == '\n' || line[linelen - 1] == '\r')) {
 		linelen--;
 		line[linelen] = 0;
 	}

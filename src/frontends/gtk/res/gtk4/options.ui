@@ -1318,8 +1318,9 @@
                           </object>
                         </child>
                         <child type="label">
-                          <object class="GtkLabel">
+                          <object class="GtkLabel" id="label_secure_dns">
                             <property name="label" translatable="1">preferencesSecureDns</property>
+                            <property name="use_markup">1</property>
                           </object>
                         </child>
                       </object>

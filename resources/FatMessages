@@ -5358,12 +5358,12 @@ it.gtk.preferencesNetworkTabtitle:Rete
 nl.gtk.preferencesNetworkTabtitle:Netwerk
 zh_CN.gtk.preferencesNetworkTabtitle:网络
 
-en.gtk.preferencesSecureDns:Secure DNS (DNS over HTTPS)
-de.gtk.preferencesSecureDns:Sicheres DNS (DNS über HTTPS)
-fr.gtk.preferencesSecureDns:DNS sécurisé (DNS sur HTTPS)
-it.gtk.preferencesSecureDns:DNS sicuro (DNS su HTTPS)
-nl.gtk.preferencesSecureDns:Beveiligde DNS (DNS via HTTPS)
-zh_CN.gtk.preferencesSecureDns:安全 DNS（DNS over HTTPS）
+en.gtk.preferencesSecureDns:<b>Secure DNS (DNS over HTTPS)</b>
+de.gtk.preferencesSecureDns:<b>Sicheres DNS (DNS über HTTPS)</b>
+fr.gtk.preferencesSecureDns:<b>DNS sécurisé (DNS sur HTTPS)</b>
+it.gtk.preferencesSecureDns:<b>DNS sicuro (DNS su HTTPS)</b>
+nl.gtk.preferencesSecureDns:<b>Beveiligde DNS (DNS via HTTPS)</b>
+zh_CN.gtk.preferencesSecureDns:<b>安全 DNS（DNS over HTTPS）</b>
 en.gtk.preferencesSecureDnsSystem:System DNS
 de.gtk.preferencesSecureDnsSystem:System-DNS
 fr.gtk.preferencesSecureDnsSystem:DNS du système

@@ -16,7 +16,7 @@ const char *messages_get(const char *key)
 	if (strcmp(key, "preferencesProxy") == 0)
 		return "<b>HTTP Proxy</b>";
 	if (strcmp(key, "preferencesSecureDns") == 0)
-		return "Secure DNS";
+		return "<b>Secure DNS</b>";
 	if (strcmp(key, "preferencesPlaceholder") == 0)
 		return "Server URL";
 	if (strcmp(key, "preferencesSecureDnsQuad9") == 0)
@@ -132,12 +132,11 @@ int main(int argc, char **argv)
 				gtk_builder_get_object(builder, "label37"))),
 			==,
 			"<b>HTTP Proxy</b>");
-	g_assert_cmpstr(
-		gtk_label_get_label(GTK_LABEL(gtk_frame_get_label_widget(
-			GTK_FRAME(gtk_builder_get_object(
-				builder, "frame_secure_dns"))))),
-		==,
-		"Secure DNS");
+	g_assert_cmpstr(gtk_label_get_text(GTK_LABEL(gtk_frame_get_label_widget(
+				GTK_FRAME(gtk_builder_get_object(
+					builder, "frame_secure_dns"))))),
+			==,
+			"Secure DNS");
 	model = GTK_TREE_MODEL(
 		gtk_builder_get_object(builder, "liststore_secure_dns"));
 	g_assert_true(gtk_tree_model_get_iter_first(model, &iter));

@@ -661,7 +661,9 @@ static nserror comboboxLanguage_add_from_data(GtkListStore *liststore,
 				buf[bufi] = 0; /* null terminate */
 				break;
 			}
-			buf[bufi++] = *nl;
+			if (*nl != '\r') {
+				buf[bufi++] = *nl;
+			}
 		}
 		if (bufi > 0) {
 			gtk_list_store_append(liststore, &iter);
@@ -712,12 +714,9 @@ static nserror comboboxLanguage_add_from_file(GtkListStore *liststore,
 
 	NSLOG(tinysurf, INFO, "Used %s for languages", file_location);
 	while (fgets(buf, sizeof(buf), fp)) {
-		/* Ignore blank lines */
+		buf[strcspn(buf, "\r\n")] = '\0';
 		if (buf[0] == '\0')
 			continue;
-
-		/* Remove trailing \n */
-		buf[strlen(buf) - 1] = '\0';
 
 		gtk_list_store_append(liststore, &iter);
 		gtk_list_store_set(liststore, &iter, 0, buf, -1);
