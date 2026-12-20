@@ -760,6 +760,19 @@ enum op_grid_row_start {
 
 enum op_grid_row_end { GRID_ROW_END_SET = 0x0080, GRID_ROW_END_NONE = 0x0000 };
 
+enum op_aspect_ratio {
+	ASPECT_RATIO_AUTO = 0x0000,
+	ASPECT_RATIO_SET = 0x0080
+};
+
+enum op_object_fit {
+	OBJECT_FIT_FILL = 0x0000,
+	OBJECT_FIT_CONTAIN = 0x0001,
+	OBJECT_FIT_COVER = 0x0002,
+	OBJECT_FIT_NONE = 0x0003,
+	OBJECT_FIT_SCALE_DOWN = 0x0004
+};
+
 enum op_mask_image { MASK_IMAGE_URI = 0x0080, MASK_IMAGE_NONE = 0x0000 };
 
 enum op_row_gap {

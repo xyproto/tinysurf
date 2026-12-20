@@ -250,6 +250,7 @@ nslib(libcss
   libcss/src/parse/properties/azimuth.c
   libcss/src/parse/properties/background.c
   libcss/src/parse/properties/transform.c
+  libcss/src/parse/properties/aspect_ratio.c
   libcss/src/parse/properties/background_position.c
   libcss/src/parse/properties/border.c
   libcss/src/parse/properties/border_color.c
@@ -308,6 +309,8 @@ nslib(libcss
   libcss/src/select/properties/background_image.c
   libcss/src/select/properties/background_size.c
   libcss/src/select/properties/transform.c
+  libcss/src/select/properties/aspect_ratio.c
+  libcss/src/select/properties/object_fit.c
   libcss/src/select/properties/background_position.c
   libcss/src/select/properties/background_repeat.c
   libcss/src/select/properties/border_bottom_color.c

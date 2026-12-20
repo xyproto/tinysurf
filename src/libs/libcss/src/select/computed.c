@@ -1280,6 +1280,17 @@ uint8_t css_computed_transform(const css_computed_style *style,
 	return get_transform(style, x, x_unit, y, y_unit);
 }
 
+uint8_t css_computed_aspect_ratio(const css_computed_style *style,
+				  css_fixed *ratio)
+{
+	return get_aspect_ratio(style, ratio);
+}
+
+uint8_t css_computed_object_fit(const css_computed_style *style)
+{
+	return get_object_fit(style);
+}
+
 uint8_t css_computed_background_size(const css_computed_style *style,
 				     css_fixed *width,
 				     css_unit *width_unit,

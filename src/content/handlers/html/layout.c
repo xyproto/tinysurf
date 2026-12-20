@@ -136,6 +136,26 @@ static int layout_scale_intrinsic(int size, int numerator, int denominator)
 	return scaled > INT_MAX ? INT_MAX : (int)scaled;
 }
 
+static int layout_ratio_width_from_height(int height, css_fixed ratio)
+{
+	double value = height * FIXTOFLT(ratio);
+	if (value >= INT_MAX)
+		return INT_MAX;
+	if (value <= 0)
+		return 0;
+	return (int)(value + 0.5);
+}
+
+static int layout_ratio_height_from_width(int width, css_fixed ratio)
+{
+	double value = width / FIXTOFLT(ratio);
+	if (value >= INT_MAX)
+		return INT_MAX;
+	if (value <= 0)
+		return 0;
+	return (int)(value + 0.5);
+}
+
 /**
  * Compute the size of replaced boxes with auto dimensions, according to
  * content.
@@ -166,6 +186,15 @@ static void layout_get_object_dimensions(struct box *box,
 		INT_MAX, content_get_width(box->object) * object_scale);
 	int intrinsic_height = fmin(
 		INT_MAX, content_get_height(box->object) * object_scale);
+	css_fixed aspect_ratio = 0;
+	bool has_aspect_ratio = false;
+
+	if (box->style != NULL) {
+		has_aspect_ratio = css_computed_aspect_ratio(box->style,
+							     &aspect_ratio) ==
+					   CSS_ASPECT_RATIO_SET &&
+				   aspect_ratio > 0;
+	}
 
 	if (max_width >= 0 && min_width > max_width)
 		max_width = min_width;
@@ -181,6 +210,16 @@ static void layout_get_object_dimensions(struct box *box,
 		*width = intrinsic_width;
 		*height = intrinsic_height;
 
+		if (has_aspect_ratio) {
+			if (intrinsic_width != 0 || intrinsic_height == 0) {
+				*height = layout_ratio_height_from_width(
+					*width, aspect_ratio);
+			} else {
+				*width = layout_ratio_width_from_height(
+					*height, aspect_ratio);
+			}
+		}
+
 		/* Deal with min/max-width first */
 		if (min_width > 0 && min_width > *width) {
 			*width = min_width;
@@ -191,11 +230,17 @@ static void layout_get_object_dimensions(struct box *box,
 			scaled = true;
 		}
 
-		if (scaled && (intrinsic_width != 0)) {
-			/* Update height */
-			*height = layout_scale_intrinsic(*width,
-							 intrinsic_height,
-							 intrinsic_width);
+		if (scaled) {
+			if (has_aspect_ratio) {
+				*height = layout_ratio_height_from_width(
+					*width, aspect_ratio);
+			} else if (intrinsic_width != 0) {
+				/* Update height */
+				*height = layout_scale_intrinsic(
+					*width,
+					intrinsic_height,
+					intrinsic_width);
+			}
 		}
 
 		scaled = false;
@@ -209,18 +254,27 @@ static void layout_get_object_dimensions(struct box *box,
 			scaled = true;
 		}
 
-		if (scaled && (intrinsic_height != 0)) {
-			/* Update width */
-			*width = layout_scale_intrinsic(*height,
-							intrinsic_width,
-							intrinsic_height);
+		if (scaled) {
+			if (has_aspect_ratio) {
+				*width = layout_ratio_width_from_height(
+					*height, aspect_ratio);
+			} else if (intrinsic_height != 0) {
+				/* Update width */
+				*width = layout_scale_intrinsic(
+					*height,
+					intrinsic_width,
+					intrinsic_height);
+			}
 		}
 
 	} else if (*width == AUTO) {
 		/* Have given height; width is calculated from the given height
 		 * and ratio of intrinsic dimensions */
 
-		if (intrinsic_height != 0)
+		if (has_aspect_ratio)
+			*width = layout_ratio_width_from_height(*height,
+								aspect_ratio);
+		else if (intrinsic_height != 0)
 			*width = layout_scale_intrinsic(*height,
 							intrinsic_width,
 							intrinsic_height);
@@ -241,7 +295,10 @@ static void layout_get_object_dimensions(struct box *box,
 		if (max_width >= 0 && max_width < *width)
 			*width = max_width;
 
-		if (intrinsic_width != 0)
+		if (has_aspect_ratio)
+			*height = layout_ratio_height_from_width(*width,
+								 aspect_ratio);
+		else if (intrinsic_width != 0)
 			*height = layout_scale_intrinsic(*width,
 							 intrinsic_height,
 							 intrinsic_width);

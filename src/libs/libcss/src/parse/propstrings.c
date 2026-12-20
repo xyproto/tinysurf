@@ -308,6 +308,8 @@ const stringmap_entry stringmap[LAST_KNOWN] = {
 	SMAP("grid-row-start"),
 	SMAP("grid-row-end"),
 	SMAP("transform"),
+	SMAP("aspect-ratio"),
+	SMAP("object-fit"),
 
 	SMAP("inherit"),
 	SMAP("unset"),
@@ -770,7 +772,11 @@ const stringmap_entry stringmap[LAST_KNOWN] = {
 	SMAP("threedshadow"),
 	SMAP("window"),
 	SMAP("windowframe"),
-	SMAP("windowtext")};
+	SMAP("windowtext"),
+	SMAP("fill"),
+	SMAP("contain"),
+	SMAP("cover"),
+	SMAP("scale-down")};
 
 
 /**

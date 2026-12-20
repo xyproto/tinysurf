@@ -84,6 +84,8 @@ style = {
         'CSS_BACKGROUND_SIZE_SET'),
     ('transform', 2, (('length',), ('length',)),
         'CSS_TRANSFORM_TRANSLATE'),
+    ('aspect_ratio', 2, 'fixed', 'CSS_ASPECT_RATIO_SET'),
+    ('object_fit', 3),
     ('border_top_color', 2, 'color'),
     ('border_right_color', 2, 'color'),
     ('border_bottom_color', 2, 'color'),

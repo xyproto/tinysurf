@@ -225,7 +225,9 @@ const css_prop_handler property_handlers[LAST_PROP + 1 - FIRST_PROP] = {
 	css__parse_grid_column_end,
 	css__parse_grid_row_start,
 	css__parse_grid_row_end,
-	css__parse_transform};
+	css__parse_transform,
+	css__parse_aspect_ratio,
+	css__parse_object_fit};
 
 /** Mapping from property bytecode index to bytecode unit class mask. */
 const uint32_t property_unit_mask[CSS_N_PROPERTIES] = {
@@ -356,4 +358,6 @@ const uint32_t property_unit_mask[CSS_N_PROPERTIES] = {
 	[CSS_PROP_FLEX_WRAP] = UNIT_MASK_FLEX_WRAP,
 	[CSS_PROP_JUSTIFY_CONTENT] = UNIT_MASK_JUSTIFY_CONTENT,
 	[CSS_PROP_ORDER] = UNIT_MASK_ORDER,
+	[CSS_PROP_ASPECT_RATIO] = UNIT_MASK_ASPECT_RATIO,
+	[CSS_PROP_OBJECT_FIT] = UNIT_MASK_OBJECT_FIT,
 };

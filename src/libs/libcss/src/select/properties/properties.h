@@ -39,6 +39,8 @@ PROPERTY_FUNCS(background_position);
 PROPERTY_FUNCS(background_repeat);
 PROPERTY_FUNCS(background_size);
 PROPERTY_FUNCS(transform);
+PROPERTY_FUNCS(aspect_ratio);
+PROPERTY_FUNCS(object_fit);
 PROPERTY_FUNCS(border_collapse);
 PROPERTY_FUNCS(border_spacing);
 PROPERTY_FUNCS(border_top_color);

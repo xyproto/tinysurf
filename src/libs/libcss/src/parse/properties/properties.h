@@ -139,6 +139,14 @@ css_error css__parse_transform(css_language *c,
 			       const parserutils_vector *vector,
 			       int32_t *ctx,
 			       css_style *result);
+css_error css__parse_aspect_ratio(css_language *c,
+				  const parserutils_vector *vector,
+				  int32_t *ctx,
+				  css_style *result);
+css_error css__parse_object_fit(css_language *c,
+				const parserutils_vector *vector,
+				int32_t *ctx,
+				css_style *result);
 css_error css__parse_background_size(css_language *c,
 				     const parserutils_vector *vector,
 				     int32_t *ctx,
@@ -871,5 +879,7 @@ extern const uint32_t property_unit_mask[CSS_N_PROPERTIES];
 #define UNIT_MASK_FLEX_WRAP (0)
 #define UNIT_MASK_JUSTIFY_CONTENT (0)
 #define UNIT_MASK_ORDER (0)
+#define UNIT_MASK_ASPECT_RATIO (0)
+#define UNIT_MASK_OBJECT_FIT (0)
 
 #endif

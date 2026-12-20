@@ -2016,6 +2016,8 @@ static bool html_redraw_box_contents(const html_content *html,
 
 	if (box->object && width != 0 && height != 0) {
 		struct content_redraw_data obj_data;
+		struct rect obj_clip = r;
+		bool fit_clip = false;
 
 		x_scrolled = x - scrollbar_get_offset(box->scroll_x) * scale;
 		y_scrolled = y - scrollbar_get_offset(box->scroll_y) * scale;
@@ -2029,12 +2031,88 @@ static bool html_redraw_box_contents(const html_content *html,
 		obj_data.repeat_x = false;
 		obj_data.repeat_y = false;
 
+		if (box->style != NULL &&
+		    content_get_type(box->object) != CONTENT_HTML) {
+			uint8_t fit = css_computed_object_fit(box->style);
+			int intrinsic_width = fmin(
+				INT_MAX,
+				content_get_width(box->object) *
+					(box->object_scale > 0
+						 ? box->object_scale
+						 : 1));
+			int intrinsic_height = fmin(
+				INT_MAX,
+				content_get_height(box->object) *
+					(box->object_scale > 0
+						 ? box->object_scale
+						 : 1));
+
+			if (intrinsic_width > 0 && intrinsic_height > 0 &&
+			    fit != CSS_OBJECT_FIT_FILL) {
+				double fit_scale = 1.0;
+				int draw_width, draw_height;
+
+				if (fit == CSS_OBJECT_FIT_CONTAIN ||
+				    fit == CSS_OBJECT_FIT_COVER) {
+					double sx = (double)width /
+						    intrinsic_width;
+					double sy = (double)height /
+						    intrinsic_height;
+					fit_scale =
+						fit == CSS_OBJECT_FIT_CONTAIN
+							? fmin(sx, sy)
+							: fmax(sx, sy);
+				} else if (fit == CSS_OBJECT_FIT_SCALE_DOWN) {
+					double sx = (double)width /
+						    intrinsic_width;
+					double sy = (double)height /
+						    intrinsic_height;
+					fit_scale = fmin(1.0, fmin(sx, sy));
+				}
+
+				draw_width = (int)(intrinsic_width * fit_scale +
+						   0.5);
+				draw_height = (int)(intrinsic_height *
+							    fit_scale +
+						    0.5);
+				if (draw_width < 1)
+					draw_width = 1;
+				if (draw_height < 1)
+					draw_height = 1;
+
+				if (draw_width > width ||
+				    draw_height > height) {
+					fit_clip = true;
+					obj_clip.x0 = max(r.x0, obj_data.x);
+					obj_clip.y0 = max(r.y0, obj_data.y);
+					obj_clip.x1 = min(r.x1,
+							  obj_data.x + width);
+					obj_clip.y1 = min(r.y1,
+							  obj_data.y + height);
+				}
+				obj_data.x += (width - draw_width) / 2;
+				obj_data.y += (height - draw_height) / 2;
+				obj_data.width = draw_width;
+				obj_data.height = draw_height;
+			}
+		}
+
+		if (fit_clip && ctx->plot->clip(ctx, &obj_clip) != NSERROR_OK)
+			return false;
+
 		if (content_get_type(box->object) == CONTENT_HTML) {
 			obj_data.x /= scale;
 			obj_data.y /= scale;
 		}
 
-		if (!content_redraw(box->object, &obj_data, &r, ctx)) {
+		if (fit_clip && (obj_clip.x0 >= obj_clip.x1 ||
+				 obj_clip.y0 >= obj_clip.y1)) {
+			if (ctx->plot->clip(ctx, &r) != NSERROR_OK)
+				return false;
+		} else if (!content_redraw(
+				   box->object, &obj_data, &obj_clip, ctx)) {
+			if (fit_clip && ctx->plot->clip(ctx, &r) != NSERROR_OK)
+				return false;
 			/* Show image fail */
 			/* Unicode (U+FFFC) 'OBJECT REPLACEMENT CHARACTER' */
 			const char *obj = "\xef\xbf\xbc";
@@ -2071,6 +2149,8 @@ static bool html_redraw_box_contents(const html_content *html,
 					    obj,
 					    sizeof(obj) - 1) != NSERROR_OK)
 				return false;
+		} else if (fit_clip && ctx->plot->clip(ctx, &r) != NSERROR_OK) {
+			return false;
 		}
 	} else if (tag_type == DOM_HTML_ELEMENT_TYPE_CANVAS &&
 		   box->node != NULL && box->flags & REPLACE_DIM) {

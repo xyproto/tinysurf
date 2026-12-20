@@ -961,6 +961,15 @@ static int clamp_index(int v, int count)
 
 static int item_min_contribution(const struct box *b)
 {
+	css_fixed value = 0;
+	css_unit unit = CSS_UNIT_PX;
+
+	if (b->style != NULL &&
+	    (b->object != NULL || (b->flags & REPLACE_DIM)) &&
+	    css_computed_width(b->style, &value, &unit) == CSS_WIDTH_SET &&
+	    unit == CSS_UNIT_PCT) {
+		return 0;
+	}
 	return lh__automatic_min_width(b);
 }
 
