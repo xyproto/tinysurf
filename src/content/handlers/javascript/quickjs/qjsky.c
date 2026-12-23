@@ -51,6 +51,7 @@
 #include "html/box_inspect.h"
 #include "html/css.h"
 #include "html/form_internal.h"
+#include "html/object.h"
 #include "tinysurf/browser_window.h"
 #include "tinysurf/window.h"
 #include "tinysurf/misc.h"
@@ -1859,6 +1860,43 @@ static struct html_content *qjsky_flush_node_layout(struct dom_node *node)
 		html_flush_layout(htmlc);
 	}
 	return htmlc;
+}
+
+JSValue qjsky_image_state(JSContext *ctx, struct dom_node *element, int which)
+{
+	struct html_content *htmlc = qjsky_node_htmlc(element);
+	bool complete = true;
+	int width = 0, height = 0;
+	bool has_src = false;
+	dom_string *value = NULL;
+
+	if (dom_element_get_attribute(element, corestring_dom_src, &value) ==
+		    DOM_NO_ERR &&
+	    value != NULL) {
+		has_src = dom_string_length(value) != 0;
+		dom_string_unref(value);
+	}
+	if (!has_src &&
+	    dom_element_get_attribute(element, corestring_dom_srcset, &value) ==
+		    DOM_NO_ERR &&
+	    value != NULL) {
+		has_src = dom_string_length(value) != 0;
+		dom_string_unref(value);
+	}
+	if (has_src && htmlc != NULL) {
+		html_object_image_state(htmlc, element, &complete, &width,
+					&height);
+	} else if (has_src) {
+		complete = false;
+	}
+	switch (which) {
+	case 1:
+		return JS_NewInt32(ctx, width);
+	case 2:
+		return JS_NewInt32(ctx, height);
+	default:
+		return JS_NewBool(ctx, complete);
+	}
 }
 
 void qjsky_node_state_changed(struct dom_node *node)

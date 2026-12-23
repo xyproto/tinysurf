@@ -73,6 +73,7 @@ struct html_content *qjsky_node_htmlc(struct dom_node *node);
 void qjsky_node_state_changed(struct dom_node *node);
 JSValue qjsky_content_document(JSContext *ctx, struct dom_node *element);
 JSValue qjsky_image_current_src(JSContext *ctx, struct dom_node *element);
+JSValue qjsky_image_state(JSContext *ctx, struct dom_node *element, int which);
 JSValue qjsky_range_create(JSContext *ctx, struct dom_node *document);
 bool qjsky_dispatch_window_event(JSContext *ctx,
 				 struct dom_event *evt,

@@ -120,6 +120,8 @@ bool html_css_process_style(struct html_content *htmlc, dom_node *node);
 bool html_css_update_style(struct html_content *htmlc, dom_node *node);
 void html_css_styles_changed(struct html_content *c);
 void html_css_refresh_detached(struct html_content *c);
+void html_css_flush_pending_inline(struct html_content *c);
+void html_css_process_pending(struct html_content *c);
 
 /**
  * Process inline stylesheets in a shadow tree after DOM mutations.

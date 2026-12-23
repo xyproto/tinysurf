@@ -147,6 +147,140 @@ static void html_object_done(struct box *box,
 }
 
 
+struct html_image_event {
+	struct html_image_event *next;
+	dom_node *node;
+	bool error;
+};
+
+static void html_image_event_data_handler(dom_node_operation operation,
+					  dom_string *key,
+					  void *data,
+					  struct dom_node *src,
+					  struct dom_node *dst)
+{
+	if (operation == DOM_NODE_DELETED && data != NULL &&
+	    dom_string_isequal(corestring_dom___ns_key_image_event_node_data,
+			       key)) {
+		nsurl_unref(data);
+	}
+}
+
+static void html_object_fire_image_events(void *pw)
+{
+	html_content *c = pw;
+	struct html_image_event *list = NULL, *e;
+
+	while ((e = c->image_events) != NULL) {
+		c->image_events = e->next;
+		e->next = list;
+		list = e;
+	}
+	while ((e = list) != NULL) {
+		list = e->next;
+		fire_generic_dom_event(e->error ? corestring_dom_error
+						: corestring_dom_load,
+				       e->node,
+				       false,
+				       false);
+		dom_node_unref(e->node);
+		free(e);
+	}
+}
+
+void html_object_free_image_events(html_content *c)
+{
+	struct html_image_event *e;
+
+	guit->misc->schedule(-1, html_object_fire_image_events, c);
+	while ((e = c->image_events) != NULL) {
+		c->image_events = e->next;
+		dom_node_unref(e->node);
+		free(e);
+	}
+}
+
+static void html_object_queue_image_event(html_content *c,
+					  struct content_html_object *o,
+					  hlcache_handle *object,
+					  bool error)
+{
+	dom_node *node = o->box->node;
+	dom_html_element_type tag;
+	struct html_image_event *e;
+	nsurl *url, *old = NULL;
+
+	if (o->background || o->mask || node == NULL || c->jsthread == NULL ||
+	    dom_html_element_get_tag_type(node, &tag) != DOM_NO_ERR ||
+	    tag != DOM_HTML_ELEMENT_TYPE_IMG) {
+		return;
+	}
+	url = hlcache_handle_get_url(object);
+	if (dom_node_get_user_data(node,
+				   corestring_dom___ns_key_image_event_node_data,
+				   (void **)&old) == DOM_NO_ERR &&
+	    old != NULL && nsurl_compare(old, url, NSURL_COMPLETE)) {
+		return;
+	}
+	e = malloc(sizeof(*e));
+	if (e == NULL) {
+		return;
+	}
+	old = NULL;
+	if (dom_node_set_user_data(node,
+				   corestring_dom___ns_key_image_event_node_data,
+				   nsurl_ref(url),
+				   html_image_event_data_handler,
+				   (void **)&old) != DOM_NO_ERR) {
+		nsurl_unref(url);
+		free(e);
+		return;
+	}
+	if (old != NULL) {
+		nsurl_unref(old);
+	}
+	e->node = dom_node_ref(node);
+	e->error = error;
+	e->next = c->image_events;
+	c->image_events = e;
+	guit->misc->schedule(0, html_object_fire_image_events, c);
+}
+
+bool html_object_image_state(html_content *c,
+			     dom_node *node,
+			     bool *complete,
+			     int *width,
+			     int *height)
+{
+	struct content_html_object *o;
+	void *seen = NULL;
+
+	*width = 0;
+	*height = 0;
+	for (o = c->object_list; o != NULL; o = o->next) {
+		if (o->background || o->mask || o->box == NULL ||
+		    o->box->node != node) {
+			continue;
+		}
+		if (o->content == NULL) {
+			*complete = true;
+			return true;
+		}
+		if (content_get_status(o->content) != CONTENT_STATUS_DONE) {
+			*complete = false;
+			return true;
+		}
+		*width = content_get_width(o->content);
+		*height = content_get_height(o->content);
+		*complete = true;
+		return true;
+	}
+	(void)dom_node_get_user_data(
+		node, corestring_dom___ns_key_image_event_node_data, &seen);
+	*complete = seen != NULL;
+	return false;
+}
+
 /**
  * Callback for hlcache_handle_retrieve() for objects with no box.
  */
@@ -226,6 +360,7 @@ static nserror html_object_callback(hlcache_handle *object,
 		html_object_set_active(o, false);
 
 		html_object_done(box, object, o->background, o->mask);
+		html_object_queue_image_event(c, o, object, false);
 
 		if (c->base.status != CONTENT_STATUS_LOADING &&
 		    box->flags & REPLACE_DIM) {
@@ -250,6 +385,7 @@ static nserror html_object_callback(hlcache_handle *object,
 		break;
 
 	case CONTENT_MSG_ERROR:
+		html_object_queue_image_event(c, o, object, true);
 		hlcache_handle_release(object);
 
 		o->content = NULL;

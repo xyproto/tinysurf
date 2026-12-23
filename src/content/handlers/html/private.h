@@ -172,6 +172,8 @@ typedef struct html_content {
 	struct content_html_object *object_list;
 	/** Objects kept across a rebuild, for reuse by new boxes. */
 	struct content_html_object *rebuild_objects;
+	/** Image load and error events waiting to be dispatched. */
+	struct html_image_event *image_events;
 	/** Selection contexts for shadow tree scopes. */
 	struct html_shadow_scope *shadow_scopes;
 	/** Whether a shadow host has been styled. */

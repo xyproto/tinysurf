@@ -537,6 +537,7 @@ void html_finish_conversion(html_content *htmlc)
 			      htmlc->document,
 			      NULL);
 	}
+	html_css_process_pending(htmlc);
 
 	/* convert dom tree to box tree */
 	NSLOG(tinysurf, INFO, "DOM to box (%p)", htmlc);
@@ -1862,6 +1863,7 @@ static void html_destroy(struct content *c)
 	html_script_free(html);
 
 	/* Free objects */
+	html_object_free_image_events(html);
 	html_object_free_objects(html);
 
 	/* free layout */

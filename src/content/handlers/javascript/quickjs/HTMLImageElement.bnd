@@ -36,6 +36,21 @@ getter HTMLImageElement::currentSrc()
 	return qjsky_image_current_src(ctx, priv->parent.parent.parent.node);
 %}
 
+getter HTMLImageElement::complete()
+%{
+	return qjsky_image_state(ctx, priv->parent.parent.parent.node, 0);
+%}
+
+getter HTMLImageElement::naturalWidth()
+%{
+	return qjsky_image_state(ctx, priv->parent.parent.parent.node, 1);
+%}
+
+getter HTMLImageElement::naturalHeight()
+%{
+	return qjsky_image_state(ctx, priv->parent.parent.parent.node, 2);
+%}
+
 getter HTMLImageElement::useMap();
 setter HTMLImageElement::useMap();
 

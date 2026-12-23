@@ -324,6 +324,7 @@ CORESTRING_DOM_STRING(slot);
 CORESTRING_DOM_STRING(size);
 CORESTRING_DOM_STRING(sizes);
 CORESTRING_DOM_STRING(src);
+CORESTRING_DOM_STRING(srcset);
 CORESTRING_DOM_STRING(stalled);
 CORESTRING_DOM_STRING(start);
 CORESTRING_DOM_STRING(storage);
@@ -388,6 +389,7 @@ CORESTRING_DOM_STRING(__ns_key_file_name_node_data);
 CORESTRING_DOM_STRING(__ns_key_image_coords_node_data);
 CORESTRING_DOM_STRING(__ns_key_html_content_data);
 CORESTRING_DOM_STRING(__ns_key_canvas_node_data);
+CORESTRING_DOM_STRING(__ns_key_image_event_node_data);
 
 /* unusual DOM strings */
 CORESTRING_DOM_VALUE(text_javascript, "text/javascript");

@@ -63,6 +63,12 @@ bool html_fetch_object(struct html_content *c,
  * \return NSERROR_OK on success else appropriate error code.
  */
 nserror html_object_free_objects(struct html_content *html);
+void html_object_free_image_events(struct html_content *html);
+bool html_object_image_state(struct html_content *html,
+			     struct dom_node *node,
+			     bool *complete,
+			     int *width,
+			     int *height);
 
 nserror html_object_release_for_rebuild(struct html_content *html);
 

@@ -326,29 +326,6 @@ html_css_process_modified_style(html_content *c, struct html_stylesheet *s)
 }
 
 
-/**
- * process a stylesheet that has been modified.
- */
-static void html_css_process_modified_styles(void *pw)
-{
-	html_content *c = pw;
-	struct html_stylesheet *s;
-	unsigned int i;
-	bool all_done = true;
-
-	for (i = 0, s = c->stylesheets; i != c->stylesheet_count; i++, s++) {
-		if (c->stylesheets[i].modified) {
-			all_done &= html_css_process_modified_style(c, s);
-		}
-	}
-
-	/* If we failed to process any sheet, schedule a retry */
-	if (all_done == false) {
-		guit->misc->schedule(1000, html_css_process_modified_styles, c);
-	}
-}
-
-
 static bool html_css_node_detached(html_content *c, dom_node *node)
 {
 	dom_node *n = dom_node_ref(node);
@@ -499,24 +476,110 @@ static css_stylesheet *html_css_parse_inline(html_content *c, dom_node *node)
 	return sheet;
 }
 
-static bool html_css_update_inline(html_content *c, struct html_stylesheet *s)
+static bool html_css_inline_capable(html_content *c,
+				    struct html_stylesheet *s)
 {
-	css_stylesheet *sheet, *old = s->inline_sheet;
+	return c->box_conversion_context == NULL && s->sheet == NULL;
+}
 
-	if (c->box_conversion_context != NULL || s->sheet != NULL) {
-		return false;
+static bool html_css_flush_inline(html_content *c, css_stylesheet ***stale,
+				  unsigned int *stale_count)
+{
+	struct html_stylesheet *s;
+	unsigned int i;
+	bool changed = false;
+
+	for (i = 0, s = c->stylesheets; i != c->stylesheet_count; i++, s++) {
+		css_stylesheet *sheet, **grown;
+
+		if (!s->modified || !html_css_inline_capable(c, s)) {
+			continue;
+		}
+		sheet = html_css_parse_inline(c, s->node);
+		if (sheet == NULL) {
+			continue;
+		}
+		if (s->inline_sheet != NULL) {
+			grown = realloc(*stale,
+					sizeof(**stale) * (*stale_count + 1));
+			if (grown == NULL) {
+				css_stylesheet_destroy(sheet);
+				continue;
+			}
+			*stale = grown;
+			(*stale)[(*stale_count)++] = s->inline_sheet;
+		}
+		s->inline_sheet = sheet;
+		s->modified = false;
+		changed = true;
 	}
-	sheet = html_css_parse_inline(c, s->node);
-	if (sheet == NULL) {
-		return false;
+	return changed;
+}
+
+static void html_css_destroy_stale(css_stylesheet **stale, unsigned int count)
+{
+	for (unsigned int i = 0; i != count; i++) {
+		css_stylesheet_destroy(stale[i]);
 	}
-	s->inline_sheet = sheet;
-	s->modified = false;
-	html_css_styles_changed(c);
-	if (old != NULL) {
-		css_stylesheet_destroy(old);
+	free(stale);
+}
+
+static void html_css_process_modified_styles(void *pw)
+{
+	html_content *c = pw;
+	struct html_stylesheet *s;
+	css_stylesheet **stale = NULL;
+	unsigned int i, stale_count = 0;
+	bool all_done = true;
+
+	if (c->box_conversion_context != NULL) {
+		guit->misc->schedule(10, html_css_process_modified_styles, c);
+		return;
 	}
-	return true;
+	if (html_css_flush_inline(c, &stale, &stale_count)) {
+		if (c->select_ctx == NULL || html_css_refresh_selection(c)) {
+			if (c->select_ctx != NULL) {
+				html_schedule_rebuild(c);
+			}
+			html_css_destroy_stale(stale, stale_count);
+		} else {
+			free(stale);
+		}
+	} else {
+		free(stale);
+	}
+
+	for (i = 0, s = c->stylesheets; i != c->stylesheet_count; i++, s++) {
+		if (s->modified) {
+			all_done &= html_css_process_modified_style(c, s);
+		}
+	}
+
+	if (all_done == false) {
+		guit->misc->schedule(1000, html_css_process_modified_styles, c);
+	} else if (!c->conversion_begun && html_can_begin_conversion(c)) {
+		html_begin_conversion(c);
+	}
+}
+
+/* exported function documented in html/css.h */
+void html_css_process_pending(html_content *c)
+{
+	guit->misc->schedule(-1, html_css_process_modified_styles, c);
+	html_css_process_modified_styles(c);
+}
+
+/* exported function documented in html/css.h */
+void html_css_flush_pending_inline(html_content *c)
+{
+	css_stylesheet **stale = NULL;
+	unsigned int stale_count = 0;
+
+	if (c->select_ctx != NULL || c->shadow_scopes != NULL) {
+		return;
+	}
+	html_css_flush_inline(c, &stale, &stale_count);
+	html_css_destroy_stale(stale, stale_count);
 }
 
 /* exported function documented in html/css.h */
@@ -542,11 +605,6 @@ bool html_css_update_style(html_content *c, dom_node *style)
 	}
 
 	s->modified = true;
-
-	if (html_css_update_inline(c, s)) {
-		return true;
-	}
-
 	guit->misc->schedule(0, html_css_process_modified_styles, c);
 
 	return true;

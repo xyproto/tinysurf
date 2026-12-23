@@ -324,6 +324,7 @@ css_select_results *box_select_style(html_content *c, dom_node *n)
 		return NULL;
 	}
 	if (c->select_ctx == NULL) {
+		html_css_flush_pending_inline(c);
 		if (html_css_new_selection_context(c, &temporary) !=
 		    NSERROR_OK) {
 			return NULL;
