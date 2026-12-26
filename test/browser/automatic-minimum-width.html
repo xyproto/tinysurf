@@ -1,0 +1,44 @@
+<!doctype html>
+<script src="harness.js"></script>
+<style>
+body { margin: 0; }
+.outer { width: 600px; }
+.row { display: flex; }
+.wrap { display: flex; flex-wrap: wrap; }
+.grid { display: grid; }
+.full { width: 100%; }
+.padded { padding: 0 10px; box-sizing: border-box; }
+.strip { display: flex; overflow-x: scroll; }
+.strip > div { flex: none; }
+.wide { width: 300px; height: 10px; }
+</style>
+<div class="outer row"><div id="full" class="full"><div class="strip"><div><div class="wide"></div></div><div><div class="wide"></div></div><div><div class="wide"></div></div></div></div></div>
+<div class="outer wrap"><div id="wrapped" class="full padded"><div class="strip"><div><div class="wide"></div></div><div><div class="wide"></div></div><div><div class="wide"></div></div></div></div></div>
+<div class="outer row"><div id="limited" style="max-width: 250px"><div class="wide"></div></div></div>
+<div class="outer row"><div id="grows" style="flex: 1"><div class="wide"></div></div><div id="shrinks" style="width: 500px"></div></div>
+<div class="outer row"><div id="left" style="width: 50%"><div class="wide" style="width: 400px"></div></div><div id="right" style="width: 50%"></div></div>
+<div class="outer grid"><div id="nested"><div class="grid"><div class="strip"><div><div class="wide"></div></div><div><div class="wide"></div></div><div><div class="wide"></div></div></div></div></div></div>
+<script>
+window.addEventListener("load", function () {
+    function width(id) {
+        return Math.round(document.getElementById(id).getBoundingClientRect().width);
+    }
+    test("a specified width limits the automatic minimum of a flex item", function () {
+        assertEquals(width("full"), 600);
+        assertEquals(width("wrapped"), 600);
+        assertEquals(width("left"), 300);
+        assertEquals(width("right"), 300);
+    });
+    test("a maximum width limits the automatic minimum of a flex item", function () {
+        assertEquals(width("limited"), 250);
+    });
+    test("the automatic minimum counts when choosing to grow or shrink", function () {
+        assertEquals(width("grows"), 300);
+        assertEquals(width("shrinks"), 300);
+    });
+    test("a scrolling grid item does not widen the grid", function () {
+        assertEquals(width("nested"), 600);
+    });
+    done();
+});
+</script>

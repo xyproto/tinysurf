@@ -1465,9 +1465,12 @@ void layout_grid_minmax(struct box *grid,
 		const struct grid_track_def *d = &ctx.cols.defs[i];
 		int track_min = d->min_type == GS_FIXED ? (int)d->min_value : 0;
 		for (int k = 0; k < ctx.n_items; k++) {
-			if (ctx.items[k].c0 == i && ctx.items[k].c1 == i + 1) {
-				track_min = max(track_min,
-						ctx.items[k].box->min_width);
+			const struct box *b = ctx.items[k].box;
+			if (ctx.items[k].c0 == i && ctx.items[k].c1 == i + 1 &&
+			    (b->style == NULL ||
+			     css_computed_overflow_x(b->style) ==
+				     CSS_OVERFLOW_VISIBLE)) {
+				track_min = max(track_min, b->min_width);
 			}
 		}
 		lo += track_min;

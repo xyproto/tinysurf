@@ -58,6 +58,7 @@ struct flex_item_data {
 	int max_main;
 	int min_cross;
 	int max_cross;
+	int min_automatic;
 
 	int target_main_size;
 	int base_size;
@@ -253,6 +254,28 @@ static bool layout_flex_item(const struct flex_ctx *ctx,
 }
 
 /**
+ * Get the automatic minimum outer width of an item in a horizontal container
+ *
+ * \param[in] item         Item to get the minimum width of
+ * \param[in] outer_delta  Item's margins, borders and padding in pixels
+ * \return the smaller of the content's minimum width and the specified width
+ */
+static int layout_flex__automatic_min(const struct flex_item_data *item,
+				      int outer_delta)
+{
+	int width = lh__automatic_min_width(item->box);
+
+	if (item->box->width != AUTO) {
+		width = min(width, item->box->width + outer_delta);
+	}
+	if (item->max_main >= 0) {
+		width = min(width, item->max_main + outer_delta);
+	}
+
+	return width;
+}
+
+/**
  * Calculate an item's base and target main sizes.
  *
  * \param[in] ctx              Flex layout context
@@ -341,6 +364,12 @@ static inline bool layout_flex__base_and_main_sizes(const struct flex_ctx *ctx,
 
 	if (item->main_size < item->min_main + delta_outer_main) {
 		item->main_size = item->min_main + delta_outer_main;
+	}
+
+	if (ctx->horizontal) {
+		item->min_automatic =
+			layout_flex__automatic_min(item, delta_outer_main);
+		item->main_size = max(item->main_size, item->min_automatic);
 	}
 
 	NSLOG(flex,
@@ -648,13 +677,13 @@ layout_flex__get_min_max_violations(struct flex_ctx *ctx,
 		}
 
 		if (ctx->horizontal &&
-		    target_main_size < lh__automatic_min_width(item->box)) {
-			target_main_size = lh__automatic_min_width(item->box);
+		    target_main_size < item->min_automatic) {
+			target_main_size = item->min_automatic;
 			item->min_violation = true;
 			NSLOG(flex,
 			      DEEPDEBUG,
-			      "Violation: box min_width: %i",
-			      item->box->min_width);
+			      "Violation: automatic minimum: %i",
+			      item->min_automatic);
 		}
 
 		if (target_main_size < 0) {
