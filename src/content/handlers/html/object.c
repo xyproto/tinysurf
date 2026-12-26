@@ -216,9 +216,10 @@ static void html_object_queue_image_event(html_content *c,
 		return;
 	}
 	url = hlcache_handle_get_url(object);
-	if (dom_node_get_user_data(node,
-				   corestring_dom___ns_key_image_event_node_data,
-				   (void **)&old) == DOM_NO_ERR &&
+	if (dom_node_get_user_data(
+		    node,
+		    corestring_dom___ns_key_image_event_node_data,
+		    (void **)&old) == DOM_NO_ERR &&
 	    old != NULL && nsurl_compare(old, url, NSURL_COMPLETE)) {
 		return;
 	}
@@ -227,11 +228,12 @@ static void html_object_queue_image_event(html_content *c,
 		return;
 	}
 	old = NULL;
-	if (dom_node_set_user_data(node,
-				   corestring_dom___ns_key_image_event_node_data,
-				   nsurl_ref(url),
-				   html_image_event_data_handler,
-				   (void **)&old) != DOM_NO_ERR) {
+	if (dom_node_set_user_data(
+		    node,
+		    corestring_dom___ns_key_image_event_node_data,
+		    nsurl_ref(url),
+		    html_image_event_data_handler,
+		    (void **)&old) != DOM_NO_ERR) {
 		nsurl_unref(url);
 		free(e);
 		return;

@@ -760,10 +760,7 @@ enum op_grid_row_start {
 
 enum op_grid_row_end { GRID_ROW_END_SET = 0x0080, GRID_ROW_END_NONE = 0x0000 };
 
-enum op_aspect_ratio {
-	ASPECT_RATIO_AUTO = 0x0000,
-	ASPECT_RATIO_SET = 0x0080
-};
+enum op_aspect_ratio { ASPECT_RATIO_AUTO = 0x0000, ASPECT_RATIO_SET = 0x0080 };
 
 enum op_object_fit {
 	OBJECT_FIT_FILL = 0x0000,

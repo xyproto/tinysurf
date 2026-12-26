@@ -476,13 +476,13 @@ static css_stylesheet *html_css_parse_inline(html_content *c, dom_node *node)
 	return sheet;
 }
 
-static bool html_css_inline_capable(html_content *c,
-				    struct html_stylesheet *s)
+static bool html_css_inline_capable(html_content *c, struct html_stylesheet *s)
 {
 	return c->box_conversion_context == NULL && s->sheet == NULL;
 }
 
-static bool html_css_flush_inline(html_content *c, css_stylesheet ***stale,
+static bool html_css_flush_inline(html_content *c,
+				  css_stylesheet ***stale,
 				  unsigned int *stale_count)
 {
 	struct html_stylesheet *s;

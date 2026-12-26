@@ -1280,8 +1280,8 @@ uint8_t css_computed_transform(const css_computed_style *style,
 	return get_transform(style, x, x_unit, y, y_unit);
 }
 
-uint8_t css_computed_aspect_ratio(const css_computed_style *style,
-				  css_fixed *ratio)
+uint8_t
+css_computed_aspect_ratio(const css_computed_style *style, css_fixed *ratio)
 {
 	return get_aspect_ratio(style, ratio);
 }

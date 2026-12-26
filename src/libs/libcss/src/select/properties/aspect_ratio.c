@@ -12,9 +12,9 @@
 #include "select/properties/properties.h"
 #include "select/properties/helpers.h"
 
-css_error
-css__cascade_aspect_ratio(uint32_t opv, css_style *style,
-			  css_select_state *state)
+css_error css__cascade_aspect_ratio(uint32_t opv,
+				    css_style *style,
+				    css_select_state *state)
 {
 	uint16_t value = CSS_ASPECT_RATIO_INHERIT;
 	css_fixed ratio = 0;
@@ -43,8 +43,7 @@ css__cascade_aspect_ratio(uint32_t opv, css_style *style,
 }
 
 css_error
-css__set_aspect_ratio_from_hint(const css_hint *hint,
-				css_computed_style *style)
+css__set_aspect_ratio_from_hint(const css_hint *hint, css_computed_style *style)
 {
 	return set_aspect_ratio(style, hint->status, hint->data.fixed);
 }
@@ -55,8 +54,7 @@ css_error css__initial_aspect_ratio(css_select_state *state)
 }
 
 css_error
-css__copy_aspect_ratio(const css_computed_style *from,
-		       css_computed_style *to)
+css__copy_aspect_ratio(const css_computed_style *from, css_computed_style *to)
 {
 	css_fixed ratio = 0;
 	uint8_t type = get_aspect_ratio(from, &ratio);

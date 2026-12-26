@@ -228,6 +228,9 @@ if(BUILD_TESTING)
       add_test(NAME secure_dns
         COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/test/secure_dns.py
           $<TARGET_FILE:tinysurf-headless> ${TINYSURF_OPENSSL_EXECUTABLE})
+      add_test(NAME gemini
+        COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/test/gemini.py
+          $<TARGET_FILE:tinysurf-headless> ${TINYSURF_OPENSSL_EXECUTABLE})
     endif()
     file(GLOB browser_tests CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/test/browser/*.html)
     foreach(page ${browser_tests})

@@ -25,6 +25,8 @@
 
 #include <stdbool.h>
 
+#include "utils/nsurl.h"
+
 bool fetch_curl_doh_url_valid(const char *doh_url);
 
 /**
@@ -33,5 +35,7 @@ bool fetch_curl_doh_url_valid(const char *doh_url);
  * \return NSERROR_OK on successful registration or error code on failure.
  */
 nserror fetch_curl_register(void);
+
+void *fetch_curl_connection(const nsurl *url);
 
 #endif

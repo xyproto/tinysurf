@@ -72,6 +72,7 @@ set(TINYSURF_CORE_SOURCES
   content/fetchers/data.c
   content/fetchers/file/dirlist.c
   content/fetchers/file/file.c
+  content/fetchers/gemini.c
   content/fetchers/resource.c
   content/handlers/css/css.c
   content/handlers/css/dump.c

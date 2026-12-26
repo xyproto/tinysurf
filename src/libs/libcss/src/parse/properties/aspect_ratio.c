@@ -31,7 +31,8 @@ css_error css__parse_aspect_ratio(css_language *c,
 
 	flag_value = get_css_flag_value(c, token);
 	if (flag_value != FLAG_VALUE__NONE) {
-		error = css_stylesheet_style_flag_value(result, flag_value,
+		error = css_stylesheet_style_flag_value(result,
+							flag_value,
 							CSS_PROP_ASPECT_RATIO);
 		if (error != CSS_OK)
 			*ctx = orig_ctx;
@@ -39,8 +40,9 @@ css_error css__parse_aspect_ratio(css_language *c,
 	}
 
 	if (token->type == CSS_TOKEN_IDENT &&
-	    lwc_string_caseless_isequal(token->idata, c->strings[AUTO],
-					&match) == lwc_error_ok && match) {
+	    lwc_string_caseless_isequal(
+		    token->idata, c->strings[AUTO], &match) == lwc_error_ok &&
+	    match) {
 		error = css__stylesheet_style_appendOPV(
 			result, CSS_PROP_ASPECT_RATIO, 0, ASPECT_RATIO_AUTO);
 		if (error != CSS_OK)
@@ -70,7 +72,8 @@ css_error css__parse_aspect_ratio(css_language *c,
 			*ctx = orig_ctx;
 			return CSS_INVALID;
 		}
-		den = css__number_from_lwc_string(token->idata, false,
+		den = css__number_from_lwc_string(token->idata,
+						  false,
 						  &consumed);
 		if (consumed != lwc_string_length(token->idata) || den <= 0) {
 			*ctx = orig_ctx;

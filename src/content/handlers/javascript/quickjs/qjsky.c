@@ -1884,8 +1884,8 @@ JSValue qjsky_image_state(JSContext *ctx, struct dom_node *element, int which)
 		dom_string_unref(value);
 	}
 	if (has_src && htmlc != NULL) {
-		html_object_image_state(htmlc, element, &complete, &width,
-					&height);
+		html_object_image_state(
+			htmlc, element, &complete, &width, &height);
 	} else if (has_src) {
 		complete = false;
 	}

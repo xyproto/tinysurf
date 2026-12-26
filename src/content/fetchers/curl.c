@@ -1261,6 +1261,52 @@ static CURLcode fetch_curl_set_postdata(struct curl_fetch_info *f)
 	return code;
 }
 
+static CURLcode fetch_curl_set_proxy(CURL *handle, const nsurl *url)
+{
+	CURLcode code;
+
+#undef SETOPT
+#define SETOPT(option, value)                                                  \
+	{                                                                      \
+		code = curl_easy_setopt(handle, option, value);                \
+		if (code != CURLE_OK)                                          \
+			return code;                                           \
+	}
+
+	/* set up proxy options */
+	if (nsoption_bool(http_proxy) &&
+	    (nsoption_charp(http_proxy_host) != NULL) &&
+	    (strncmp(nsurl_access(url), "file:", 5) != 0)) {
+		SETOPT(CURLOPT_PROXY, nsoption_charp(http_proxy_host));
+		SETOPT(CURLOPT_PROXYPORT, (long)nsoption_int(http_proxy_port));
+
+#if LIBCURL_VERSION_NUM >= 0x071304
+		/* Added in 7.19.4 */
+		/* setup the omission list */
+		SETOPT(CURLOPT_NOPROXY, nsoption_charp(http_proxy_noproxy));
+#endif
+
+		if (nsoption_int(http_proxy_auth) !=
+		    OPTION_HTTP_PROXY_AUTH_NONE) {
+			SETOPT(CURLOPT_PROXYAUTH,
+			       nsoption_int(http_proxy_auth) ==
+					       OPTION_HTTP_PROXY_AUTH_BASIC
+				       ? (long)CURLAUTH_BASIC
+				       : (long)CURLAUTH_NTLM);
+			snprintf(fetch_proxy_userpwd,
+				 sizeof fetch_proxy_userpwd,
+				 "%s:%s",
+				 nsoption_charp(http_proxy_auth_user),
+				 nsoption_charp(http_proxy_auth_pass));
+			SETOPT(CURLOPT_PROXYUSERPWD, fetch_proxy_userpwd);
+		}
+	} else {
+		SETOPT(CURLOPT_PROXY, NULL);
+	}
+
+	return CURLE_OK;
+}
+
 /**
  * Set options specific for a fetch.
  *
@@ -1308,37 +1354,10 @@ static CURLcode fetch_curl_set_options(struct curl_fetch_info *f)
 		SETOPT(CURLOPT_USERPWD, NULL);
 	}
 
-	/* set up proxy options */
-	if (nsoption_bool(http_proxy) &&
-	    (nsoption_charp(http_proxy_host) != NULL) &&
-	    (strncmp(nsurl_access(f->url), "file:", 5) != 0)) {
-		SETOPT(CURLOPT_PROXY, nsoption_charp(http_proxy_host));
-		SETOPT(CURLOPT_PROXYPORT, (long)nsoption_int(http_proxy_port));
-
-#if LIBCURL_VERSION_NUM >= 0x071304
-		/* Added in 7.19.4 */
-		/* setup the omission list */
-		SETOPT(CURLOPT_NOPROXY, nsoption_charp(http_proxy_noproxy));
-#endif
-
-		if (nsoption_int(http_proxy_auth) !=
-		    OPTION_HTTP_PROXY_AUTH_NONE) {
-			SETOPT(CURLOPT_PROXYAUTH,
-			       nsoption_int(http_proxy_auth) ==
-					       OPTION_HTTP_PROXY_AUTH_BASIC
-				       ? (long)CURLAUTH_BASIC
-				       : (long)CURLAUTH_NTLM);
-			snprintf(fetch_proxy_userpwd,
-				 sizeof fetch_proxy_userpwd,
-				 "%s:%s",
-				 nsoption_charp(http_proxy_auth_user),
-				 nsoption_charp(http_proxy_auth_pass));
-			SETOPT(CURLOPT_PROXYUSERPWD, fetch_proxy_userpwd);
-		}
-	} else {
-		SETOPT(CURLOPT_PROXY, NULL);
+	code = fetch_curl_set_proxy(f->curl_handle, f->url);
+	if (code != CURLE_OK) {
+		return code;
 	}
-
 
 	if (curl_with_openssl) {
 		SETOPT(CURLOPT_SSL_CIPHER_LIST,
@@ -2089,6 +2108,29 @@ static int fetch_curl_fdset(lwc_string *scheme,
 	assert(code == CURLM_OK);
 
 	return maxfd;
+}
+
+
+void *fetch_curl_connection(const nsurl *url)
+{
+	CURL *handle = curl_easy_duphandle(fetch_blank_curl);
+
+	if (handle == NULL) {
+		return NULL;
+	}
+	if (curl_easy_setopt(handle, CURLOPT_URL, nsurl_access(url)) !=
+		    CURLE_OK ||
+	    curl_easy_setopt(handle, CURLOPT_CONNECT_ONLY, 1L) != CURLE_OK ||
+	    curl_easy_setopt(handle, CURLOPT_NOPROGRESS, 1L) != CURLE_OK ||
+	    curl_easy_setopt(handle, CURLOPT_HEADERFUNCTION, NULL) !=
+		    CURLE_OK ||
+	    curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, NULL) != CURLE_OK ||
+	    curl_easy_setopt(handle, CURLOPT_ERRORBUFFER, NULL) != CURLE_OK ||
+	    fetch_curl_set_proxy(handle, url) != CURLE_OK) {
+		curl_easy_cleanup(handle);
+		return NULL;
+	}
+	return handle;
 }
 
 

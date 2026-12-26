@@ -56,6 +56,7 @@
 #include "content/fetchers/about/about.h"
 #include "content/fetchers/curl.h"
 #include "content/fetchers/data.h"
+#include "content/fetchers/gemini.h"
 #include "content/fetchers/file/file.h"
 #include "javascript/fetcher.h"
 #include "content/urldb.h"
@@ -302,6 +303,11 @@ nserror fetcher_init(void)
 
 #ifdef WITH_CURL
 	ret = fetch_curl_register();
+	if (ret != NSERROR_OK) {
+		return ret;
+	}
+
+	ret = fetch_gemini_register();
 	if (ret != NSERROR_OK) {
 		return ret;
 	}

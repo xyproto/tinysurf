@@ -13,8 +13,7 @@
 #include "select/properties/helpers.h"
 
 css_error
-css__cascade_object_fit(uint32_t opv, css_style *style,
-			css_select_state *state)
+css__cascade_object_fit(uint32_t opv, css_style *style, css_select_state *state)
 {
 	uint16_t value = CSS_OBJECT_FIT_INHERIT;
 
@@ -51,8 +50,7 @@ css__cascade_object_fit(uint32_t opv, css_style *style,
 }
 
 css_error
-css__set_object_fit_from_hint(const css_hint *hint,
-			      css_computed_style *style)
+css__set_object_fit_from_hint(const css_hint *hint, css_computed_style *style)
 {
 	return set_object_fit(style, hint->status);
 }
@@ -63,8 +61,7 @@ css_error css__initial_object_fit(css_select_state *state)
 }
 
 css_error
-css__copy_object_fit(const css_computed_style *from,
-		     css_computed_style *to)
+css__copy_object_fit(const css_computed_style *from, css_computed_style *to)
 {
 	if (from == to)
 		return CSS_OK;

@@ -4900,6 +4900,13 @@ browser_window_get_page_info_state(const struct browser_window *bw)
 		return PAGE_STATE_LOCAL;
 	}
 
+	if (lwc_string_isequal(scheme, corestring_lwc_gemini, &match) ==
+		    lwc_error_ok &&
+	    match == true) {
+		lwc_string_unref(scheme);
+		return PAGE_STATE_SECURE_OVERRIDE;
+	}
+
 	/* If not https, from here on down that'd be insecure */
 	if ((lwc_string_isequal(scheme, corestring_lwc_https, &match) ==
 		     lwc_error_ok &&

@@ -499,8 +499,8 @@ uint8_t css_computed_justify_content(const css_computed_style *style);
 
 uint8_t css_computed_order(const css_computed_style *style, int32_t *order);
 
-uint8_t css_computed_aspect_ratio(const css_computed_style *style,
-				  css_fixed *ratio);
+uint8_t
+css_computed_aspect_ratio(const css_computed_style *style, css_fixed *ratio);
 
 uint8_t css_computed_object_fit(const css_computed_style *style);
 
