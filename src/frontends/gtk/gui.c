@@ -891,6 +891,25 @@ static nserror create_cache_home(char **cache_home_out)
 }
 
 
+static bool display_is_small(GdkDisplay *display)
+{
+	GListModel *monitors = gdk_display_get_monitors(display);
+	guint count = g_list_model_get_n_items(monitors);
+	bool small = count > 0;
+	guint idx;
+
+	for (idx = 0; idx < count; idx++) {
+		GdkMonitor *monitor = g_list_model_get_item(monitors, idx);
+		GdkRectangle geometry;
+
+		gdk_monitor_get_geometry(monitor, &geometry);
+		small = small && geometry.height <= 480;
+		g_object_unref(monitor);
+	}
+	return small;
+}
+
+
 /**
  * GTK specific initialisation
  */
@@ -918,14 +937,27 @@ static void nsgtk_init_style(void)
 		".nsgtk-vscrollbar slider { min-height: 48px; }"
 		".nsgtk-hscrollbar slider { min-width: 48px; }"
 		".nsgtk-scrollbar slider:hover { background-color: alpha(@theme_fg_color, 0.55); }";
+	static const char small_css[] =
+		".toolbar { padding: 2px; border-spacing: 0; }"
+		".toolbar > button, .toolbar > menubutton > button {"
+		" min-width: 24px;"
+		" min-height: 24px;"
+		" padding: 2px 0;"
+		"}"
+		".toolbar entry { min-height: 29px; }";
 	GdkDisplay *display = gdk_display_get_default();
 	GtkCssProvider *provider;
+	gchar *style;
 
 	if (display == NULL) {
 		return;
 	}
+	style = g_strconcat(css,
+			    display_is_small(display) ? small_css : NULL,
+			    NULL);
 	provider = gtk_css_provider_new();
-	gtk_css_provider_load_from_string(provider, css);
+	gtk_css_provider_load_from_string(provider, style);
+	g_free(style);
 	gtk_style_context_add_provider_for_display(
 		display,
 		GTK_STYLE_PROVIDER(provider),

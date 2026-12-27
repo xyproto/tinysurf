@@ -260,8 +260,8 @@ static bool layout_flex_item(const struct flex_ctx *ctx,
  * \param[in] outer_delta  Item's margins, borders and padding in pixels
  * \return the smaller of the content's minimum width and the specified width
  */
-static int layout_flex__automatic_min(const struct flex_item_data *item,
-				      int outer_delta)
+static int
+layout_flex__automatic_min(const struct flex_item_data *item, int outer_delta)
 {
 	int width = lh__automatic_min_width(item->box);
 
@@ -367,8 +367,8 @@ static inline bool layout_flex__base_and_main_sizes(const struct flex_ctx *ctx,
 	}
 
 	if (ctx->horizontal) {
-		item->min_automatic =
-			layout_flex__automatic_min(item, delta_outer_main);
+		item->min_automatic = layout_flex__automatic_min(
+			item, delta_outer_main);
 		item->main_size = max(item->main_size, item->min_automatic);
 	}
 
@@ -676,8 +676,7 @@ layout_flex__get_min_max_violations(struct flex_ctx *ctx,
 			      item->min_main);
 		}
 
-		if (ctx->horizontal &&
-		    target_main_size < item->min_automatic) {
+		if (ctx->horizontal && target_main_size < item->min_automatic) {
 			target_main_size = item->min_automatic;
 			item->min_violation = true;
 			NSLOG(flex,
