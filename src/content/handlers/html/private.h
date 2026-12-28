@@ -97,6 +97,8 @@ typedef struct html_content {
 	bool parse_completed; /**< Whether the parse has been completed */
 	bool conversion_begun; /**< Whether or not the conversion has begun */
 	bool script_wait_pending;
+	bool async_run_pending;
+	unsigned int active_async_scripts;
 	bool load_fired;
 
 	/** Document tree */
@@ -281,16 +283,17 @@ bool html_exec(struct content *c, const char *src, size_t srclen);
 
 
 /**
- * Attempt script execution for defer and async scripts
+ * Attempt script execution for defer scripts
  *
  * execute scripts using algorithm found in:
  * http://www.whatwg.org/specs/web-apps/current-work/multipage/scripting-1.html#the-script-element
  *
  * \param htmlc html content.
- * \param allow_defer allow deferred execution, if not, only async scripts.
  * \return NSERROR_OK error code.
  */
-nserror html_script_exec(html_content *htmlc, bool allow_defer);
+nserror html_script_exec_deferred(html_content *htmlc);
+
+void html_script_schedule_async(html_content *htmlc);
 
 
 /**

@@ -379,6 +379,7 @@ static void html_box_convert_done(html_content *c, bool success)
 
 	content_set_ready(&c->base);
 
+	html_script_schedule_async(c);
 	html_proceed_to_done(c);
 
 	dom_node_unref(html);
@@ -662,6 +663,8 @@ html_create_html_data(html_content *c, const http_parameter *params)
 	c->selection_owner.none = true;
 	c->focus_type = HTML_FOCUS_SELF;
 	c->focus_owner.self = true;
+	c->active_async_scripts = 0;
+	c->async_run_pending = false;
 	c->scripts_count = 0;
 	c->scripts = NULL;
 	c->jsthread = NULL;
@@ -985,7 +988,7 @@ bool html_can_begin_conversion(html_content *htmlc)
 	unsigned int i;
 
 	/* Cannot begin conversion if we're still fetching stuff */
-	if (htmlc->base.active != 0)
+	if (htmlc->base.active != htmlc->active_async_scripts)
 		return false;
 
 	for (i = 0; i != htmlc->stylesheet_count; i++) {
@@ -1006,6 +1009,11 @@ bool html_begin_conversion(html_content *htmlc)
 	dom_exception exc; /* returned by libdom functions */
 	dom_string *node_name = NULL;
 	dom_hubbub_error error;
+
+	if (htmlc->select_ctx != NULL) {
+		html_proceed_to_done(htmlc);
+		return true;
+	}
 
 	/* The act of completing the parse can result in additional data
 	 * being flushed through the parser. This may result in new style or
@@ -1067,7 +1075,7 @@ bool html_begin_conversion(html_content *htmlc)
 	htmlc->conversion_begun = true;
 
 	/* complete script execution, including deferred scripts */
-	html_script_exec(htmlc, true);
+	html_script_exec_deferred(htmlc);
 	js_run_modules(htmlc->jsthread);
 
 	/* fire a simple event that bubbles named DOMContentLoaded at
@@ -1168,7 +1176,7 @@ bool html_begin_conversion(html_content *htmlc)
 
 	dom_node_unref(html);
 
-	if (htmlc->base.active == 0) {
+	if (htmlc->base.active == htmlc->active_async_scripts) {
 		html_finish_conversion(htmlc);
 	}
 

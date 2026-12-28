@@ -81,69 +81,123 @@ static script_handler_t *select_script_handler(content_type ctype)
 }
 
 
-/* exported internal interface documented in html/html_internal.h */
-nserror html_script_exec(html_content *c, bool allow_defer)
+static void
+html_script_fire_event(html_content *c, struct dom_node *node, bool success)
 {
+	if (node == NULL || c->jsthread == NULL || c->aborted) {
+		return;
+	}
+	dom_node_ref(node);
+	fire_generic_dom_event(success ? corestring_dom_load
+				       : corestring_dom_error,
+			       node,
+			       false,
+			       false);
+	dom_node_unref(node);
+}
+
+static bool html_script_ready(const struct html_script *s)
+{
+	return s->fetched && s->data.handle != NULL &&
+	       content_get_status(s->data.handle) == CONTENT_STATUS_DONE;
+}
+
+static void html_script_run_external(html_content *c, unsigned int i)
+{
+	struct html_script *s = &c->scripts[i];
+	script_handler_t *script_handler;
+	struct dom_node *node = s->node;
+	const uint8_t *data;
+	size_t size;
+
+	s->already_started = true;
+	script_handler = select_script_handler(
+		content_get_type(s->data.handle));
+	if (script_handler != NULL && c->jsthread != NULL) {
+		data = content_get_source_data(s->data.handle, &size);
+		html_script_run(c,
+				node,
+				script_handler,
+				data,
+				size,
+				nsurl_access(hlcache_handle_get_url(
+					s->data.handle)));
+	}
+	html_script_fire_event(c, node, script_handler != NULL);
+}
+
+static void html_script_async_finished(html_content *c)
+{
+	c->base.active--;
+	c->active_async_scripts--;
+	NSLOG(tinysurf, INFO, "%d fetches active", c->base.active);
+}
+
+static bool html_script_next_async(html_content *c, unsigned int *index)
+{
+	bool order_blocked = false;
 	unsigned int i;
 	struct html_script *s;
-	script_handler_t *script_handler;
-	bool have_run_something = false;
+
+	for (i = 0, s = c->scripts; i != c->scripts_count; i++, s++) {
+		if (s->type != HTML_SCRIPT_ASYNC || s->already_started) {
+			continue;
+		}
+		if (html_script_ready(s) && (s->force_async || !order_blocked)) {
+			*index = i;
+			return true;
+		}
+		if (!s->force_async) {
+			order_blocked = true;
+		}
+	}
+	return false;
+}
+
+static void html_script_run_async(void *pw)
+{
+	html_content *c = pw;
+	unsigned int i;
+
+	c->async_run_pending = false;
+	if (c->aborted || !html_script_next_async(c, &i)) {
+		return;
+	}
+	html_script_run_external(c, i);
+	html_script_async_finished(c);
+	html_script_schedule_async(c);
+	html_proceed_to_done(c);
+}
+
+/* exported internal interface documented in html/html_internal.h */
+void html_script_schedule_async(html_content *c)
+{
+	unsigned int i;
+
+	if (c->async_run_pending || c->active_async_scripts == 0 ||
+	    content__get_status(&c->base) == CONTENT_STATUS_LOADING ||
+	    !html_script_next_async(c, &i)) {
+		return;
+	}
+	c->async_run_pending = true;
+	guit->misc->schedule(0, html_script_run_async, c);
+}
+
+/* exported internal interface documented in html/html_internal.h */
+nserror html_script_exec_deferred(html_content *c)
+{
+	unsigned int i;
 
 	if (c->jsthread == NULL) {
 		return NSERROR_BAD_PARAMETER;
 	}
 
-	for (i = 0, s = c->scripts; i != c->scripts_count; i++, s++) {
-		if (s->already_started) {
-			continue;
+	for (i = 0; i != c->scripts_count; i++) {
+		if (c->scripts[i].type == HTML_SCRIPT_DEFER &&
+		    !c->scripts[i].already_started &&
+		    html_script_ready(&c->scripts[i])) {
+			html_script_run_external(c, i);
 		}
-
-		if ((s->type == HTML_SCRIPT_ASYNC) ||
-		    (allow_defer && (s->type == HTML_SCRIPT_DEFER))) {
-			/* ensure script content is present */
-			if (s->data.handle == NULL)
-				continue;
-
-			/* ensure script content fetch status is not an error */
-			if (content_get_status(s->data.handle) ==
-			    CONTENT_STATUS_ERROR)
-				continue;
-
-			/* ensure script handler for content type */
-			script_handler = select_script_handler(
-				content_get_type(s->data.handle));
-			if (script_handler == NULL)
-				continue; /* unsupported type */
-
-			if (content_get_status(s->data.handle) ==
-			    CONTENT_STATUS_DONE) {
-				/* external script is now available */
-				const uint8_t *data;
-				size_t size;
-				data = content_get_source_data(s->data.handle,
-							       &size);
-				html_script_run(
-					c,
-					s->node,
-					script_handler,
-					data,
-					size,
-					nsurl_access(hlcache_handle_get_url(
-						s->data.handle)));
-				have_run_something = true;
-				/* We have to re-acquire this here since the
-				 * c->scripts array may have been reallocated
-				 * as a result of executing this script.
-				 */
-				s = &(c->scripts[i]);
-
-				s->already_started = true;
-			}
-		}
-	}
-
-	if (have_run_something) {
-		return html_proceed_to_done(c);
 	}
 
 	return NSERROR_OK;
@@ -191,9 +245,8 @@ static void html_script_wait_expired(void *pw)
 
 	c->script_wait_pending = false;
 	for (i = 0, s = c->scripts; i != c->scripts_count; i++, s++) {
-		if ((s->type != HTML_SCRIPT_ASYNC &&
-		     s->type != HTML_SCRIPT_DEFER) ||
-		    s->data.handle == NULL || s->fetched) {
+		if (s->type != HTML_SCRIPT_DEFER || s->data.handle == NULL ||
+		    s->fetched) {
 			continue;
 		}
 		NSLOG(tinysurf,
@@ -216,6 +269,10 @@ void html_script_cancel_wait(html_content *c)
 		guit->misc->schedule(-1, html_script_wait_expired, c);
 		c->script_wait_pending = false;
 	}
+	if (c->async_run_pending) {
+		guit->misc->schedule(-1, html_script_run_async, c);
+		c->async_run_pending = false;
+	}
 }
 
 /**
@@ -228,6 +285,7 @@ static nserror convert_script_async_cb(hlcache_handle *script,
 	html_content *parent = pw;
 	unsigned int i;
 	struct html_script *s;
+	struct dom_node *node;
 
 	/* Find script */
 	for (i = 0, s = parent->scripts; i != parent->scripts_count; i++, s++) {
@@ -251,8 +309,7 @@ static nserror convert_script_async_cb(hlcache_handle *script,
 		      i,
 		      nsurl_access(hlcache_handle_get_url(script)));
 		s->fetched = true;
-		parent->base.active--;
-		NSLOG(tinysurf, INFO, "%d fetches active", parent->base.active);
+		html_script_schedule_async(parent);
 
 		break;
 
@@ -265,27 +322,17 @@ static nserror convert_script_async_cb(hlcache_handle *script,
 
 		hlcache_handle_release(script);
 		s->data.handle = NULL;
-		parent->base.active--;
-		NSLOG(tinysurf, INFO, "%d fetches active", parent->base.active);
+		s->already_started = true;
+		node = s->node;
+		html_script_async_finished(parent);
+		html_script_fire_event(parent, node, false);
+		html_script_schedule_async(parent);
+		html_proceed_to_done(parent);
 
 		break;
 
 	default:
 		break;
-	}
-
-	/* if there are no active fetches remaining begin post parse
-	 * conversion
-	 */
-	if (html_can_begin_conversion(parent)) {
-		html_begin_conversion(parent);
-	}
-
-	/* if we have already started converting though, then we can handle the
-	 * scripts as they come in.
-	 */
-	else if (parent->conversion_begun) {
-		return html_script_exec(parent, false);
 	}
 
 	return NSERROR_OK;
@@ -335,6 +382,7 @@ static nserror convert_script_defer_cb(hlcache_handle *script,
 		s->data.handle = NULL;
 		parent->base.active--;
 		NSLOG(tinysurf, INFO, "%d fetches active", parent->base.active);
+		html_script_fire_event(parent, s->node, false);
 
 		break;
 
@@ -362,7 +410,6 @@ static nserror convert_script_sync_cb(hlcache_handle *script,
 	html_content *parent = pw;
 	unsigned int i;
 	struct html_script *s;
-	script_handler_t *script_handler;
 	dom_hubbub_error err;
 	unsigned int active_sync_scripts = 0;
 
@@ -393,24 +440,7 @@ static nserror convert_script_sync_cb(hlcache_handle *script,
 		parent->base.active--;
 		NSLOG(tinysurf, INFO, "%d fetches active", parent->base.active);
 
-		s->already_started = true;
-
-		/* attempt to execute script */
-		script_handler = select_script_handler(
-			content_get_type(s->data.handle));
-		if (script_handler != NULL && parent->jsthread != NULL) {
-			/* script has a handler */
-			const uint8_t *data;
-			size_t size;
-			data = content_get_source_data(s->data.handle, &size);
-			html_script_run(parent,
-					s->node,
-					script_handler,
-					data,
-					size,
-					nsurl_access(hlcache_handle_get_url(
-						s->data.handle)));
-		}
+		html_script_run_external(parent, i);
 
 		/* continue parse */
 		if (parent->parser != NULL && active_sync_scripts == 0) {
@@ -439,6 +469,7 @@ static nserror convert_script_sync_cb(hlcache_handle *script,
 		NSLOG(tinysurf, INFO, "%d fetches active", parent->base.active);
 
 		s->already_started = true;
+		html_script_fire_event(parent, s->node, false);
 
 		/* continue parse */
 		if (parent->parser != NULL && active_sync_scripts == 0) {
@@ -481,6 +512,8 @@ static dom_hubbub_error exec_src_script(html_content *c,
 	struct html_script *nscript;
 	bool async;
 	bool defer;
+	bool ordered = false;
+	dom_html_script_element_flags flags;
 	enum html_script_type script_type;
 	hlcache_handle_callback script_cb;
 	dom_hubbub_error ret = DOM_HUBBUB_OK;
@@ -522,6 +555,20 @@ static dom_hubbub_error exec_src_script(html_content *c,
 		return DOM_HUBBUB_OK; /* dom error */
 	}
 
+	exc = dom_html_script_element_get_flags((dom_html_script_element *)node,
+						&flags);
+	if (exc != DOM_NO_ERR) {
+		nsurl_unref(joined);
+		return DOM_HUBBUB_OK;
+	}
+
+	if ((flags & DOM_HTML_SCRIPT_ELEMENT_FLAG_PARSER_INSERTED) == 0) {
+		ordered = !async &&
+			  (flags & DOM_HTML_SCRIPT_ELEMENT_FLAG_NON_BLOCKING) ==
+				  0;
+		async = true;
+	}
+
 	if (c->parse_completed) {
 		/* After parse completed, all scripts are essentially async */
 		async = true;
@@ -558,6 +605,7 @@ static dom_hubbub_error exec_src_script(html_content *c,
 		content_broadcast_error(&c->base, NSERROR_NOMEM, NULL);
 		return DOM_HUBBUB_NOMEM;
 	}
+	nscript->force_async = !ordered;
 
 	/* set up child fetch encoding and quirks */
 	child.charset = c->encoding;
@@ -594,6 +642,9 @@ static dom_hubbub_error exec_src_script(html_content *c,
 			break;
 
 		case HTML_SCRIPT_ASYNC:
+			c->active_async_scripts++;
+			break;
+
 		case HTML_SCRIPT_DEFER:
 			if (!c->script_wait_pending) {
 				c->script_wait_pending = true;
@@ -673,9 +724,11 @@ static void html_module_loaded(void *pw)
 	NSLOG(tinysurf, INFO, "%d fetches active", c->base.active);
 	if (c->conversion_begun == false && html_can_begin_conversion(c)) {
 		html_begin_conversion(c);
-	} else if (c->conversion_begun && c->base.active == 0) {
+	} else if (c->conversion_begun) {
 		if (content__get_status(&c->base) == CONTENT_STATUS_LOADING) {
-			html_finish_conversion(c);
+			if (c->base.active == c->active_async_scripts) {
+				html_finish_conversion(c);
+			}
 		} else {
 			html_proceed_to_done(c);
 		}
