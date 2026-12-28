@@ -5381,6 +5381,18 @@ static JSValue qjsky_native_post_frame(JSContext *ctx,
 	return JS_UNDEFINED;
 }
 
+static JSValue qjsky_native_post_task(JSContext *ctx,
+				      JSValueConst this_val,
+				      int argc,
+				      JSValueConst *argv)
+{
+	if (argc < 1 || !JS_IsFunction(ctx, argv[0])) {
+		return JS_ThrowTypeError(ctx, "postTask requires a function");
+	}
+	qjsky_window_post_task(ctx, qjsky_thread(ctx)->window_priv, argv[0]);
+	return JS_UNDEFINED;
+}
+
 static JSValue qjsky_native_object(JSContext *ctx)
 {
 	static const struct {
@@ -5413,6 +5425,7 @@ static JSValue qjsky_native_object(JSContext *ctx)
 		{"sessionWrite", qjsky_native_session_write, 2},
 		{"windowId", qjsky_native_window_id, 3},
 		{"postFrame", qjsky_native_post_frame, 6},
+		{"postTask", qjsky_native_post_task, 1},
 	};
 	JSValue obj = JS_NewObject(ctx);
 

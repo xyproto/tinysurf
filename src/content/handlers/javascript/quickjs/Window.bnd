@@ -13,6 +13,7 @@ class Window {
 	private struct html_content * htmlc;
 	private struct window_schedule_s * schedule_ring;
 	private bool closed_down;
+	private int timer_nesting;
 	prologue %{
 #include <nsutils/time.h>
 
@@ -29,6 +30,9 @@ class Window {
 #include "tinysurf/window.h"
 #include "tinysurf/inttypes.h"
 
+#define TIMER_NESTING_LIMIT 5
+#define TIMER_NESTED_MINIMUM_MS 4
+
 static size_t next_handle = 1;
 
 typedef struct window_schedule_s {
@@ -38,6 +42,7 @@ typedef struct window_schedule_s {
 	struct window_schedule_s *r_prev;
 	size_t handle;
 	int repeat_timeout;
+	int nesting;
 	bool running;
 } window_schedule_t;
 
@@ -119,9 +124,11 @@ window_schedule_callback(void *p)
 	      "Entered window scheduler callback: %"PRIsizet, priv->handle);
 
 	priv->running = true;
+	priv->owner->timer_nesting = priv->nesting;
 	window_call_callback(priv->ctx,
 			     priv->handle,
 			     priv->repeat_timeout == 0);
+	priv->owner->timer_nesting = 0;
 	priv->running = false;
 
 	if (priv->repeat_timeout > 0) {
@@ -140,6 +147,7 @@ window_alloc_new_callback(JSContext *ctx,
 			  window_private_t *window,
 			  bool repeating,
 			  int timeout,
+			  int nesting,
 			  JSValueConst func,
 			  int nargs,
 			  JSValueConst *args)
@@ -156,6 +164,7 @@ window_alloc_new_callback(JSContext *ctx,
 	sched->ctx = ctx;
 	sched->handle = new_handle;
 	sched->repeat_timeout = repeating ? timeout : 0;
+	sched->nesting = nesting;
 	sched->running = false;
 
 	RING_INSERT(window->schedule_ring, sched);
@@ -216,6 +225,8 @@ static JSValue
 window_set_timer(JSContext *ctx, window_private_t *priv, bool repeating, int argc, JSValueConst *argv)
 {
 	int32_t timeout = 0;
+	int32_t minimum = 0;
+	int nesting = priv->timer_nesting;
 	size_t handle;
 
 	if (priv->closed_down == true || argc < 1) {
@@ -224,11 +235,17 @@ window_set_timer(JSContext *ctx, window_private_t *priv, bool repeating, int arg
 	if (argc >= 2 && JS_ToInt32(ctx, &timeout, argv[1]) < 0) {
 		return JS_EXCEPTION;
 	}
-	if (timeout < 10) {
-		timeout = 10;
+	if (repeating || nesting >= TIMER_NESTING_LIMIT) {
+		minimum = TIMER_NESTED_MINIMUM_MS;
+	}
+	if (timeout < minimum) {
+		timeout = minimum;
+	}
+	if (nesting < TIMER_NESTING_LIMIT) {
+		nesting++;
 	}
 	handle = window_alloc_new_callback(ctx, priv, repeating, (int)timeout,
-					   argv[0], argc > 2 ? argc - 2 : 0, argv + 2);
+					   nesting, argv[0], argc > 2 ? argc - 2 : 0, argv + 2);
 	return JS_NewInt64(ctx, (int64_t)handle);
 }
 
@@ -334,6 +351,16 @@ window_cached_object(JSContext *ctx, JSValueConst this_val, qjsky_hidden key, JS
 	return obj;
 }
 
+void qjsky_window_post_task(JSContext *ctx, void *window_priv, JSValueConst func)
+{
+	window_private_t *priv = window_priv;
+
+	if (priv == NULL || priv->closed_down) {
+		return;
+	}
+	window_alloc_new_callback(ctx, priv, false, 0, 0, func, 0, NULL);
+}
+
 void qjsky_window_closedown(JSContext *ctx, void *window_priv)
 {
 	window_private_t *priv = window_priv;
@@ -381,6 +408,7 @@ init Window(struct browser_window *win, struct html_content *htmlc)
 	priv->htmlc = htmlc;
 	priv->schedule_ring = NULL;
 	priv->closed_down = false;
+	priv->timer_nesting = 0;
 	NSLOG(tinysurf, DEEPDEBUG, "win=%p htmlc=%p", priv->win, priv->htmlc);
 
 	NSLOG(tinysurf, DEEPDEBUG,
@@ -518,7 +546,7 @@ method Window::requestAnimationFrame()
 	}
 	(void)nsu_getmonotonic_ms(&now);
 	stamp = JS_NewFloat64(ctx, (double)now);
-	handle = window_alloc_new_callback(ctx, priv, false, 16, argv[0], 1, &stamp);
+	handle = window_alloc_new_callback(ctx, priv, false, 16, 0, argv[0], 1, &stamp);
 	JS_FreeValue(ctx, stamp);
 	return JS_NewInt64(ctx, (int64_t)handle);
 %}

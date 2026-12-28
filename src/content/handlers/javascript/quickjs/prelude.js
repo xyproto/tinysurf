@@ -6732,13 +6732,15 @@
             return;
         }
         define(this, "_flushing", true);
-        setTimeout(function () {
+        native.postTask(function () {
             define(self, "_flushing", false);
-            while (self._started && !self._closed && self._queue.length > 0) {
-                var m = self._queue.shift();
-                self._emit("message", { data: m.data, origin: "", lastEventId: "", source: null, ports: m.ports });
+            if (!self._started || self._closed || self._queue.length === 0) {
+                return;
             }
-        }, 0);
+            var m = self._queue.shift();
+            self._flush();
+            self._emit("message", { data: m.data, origin: "", lastEventId: "", source: null, ports: m.ports });
+        });
     });
     define(MessagePort.prototype, "postMessage", function (message, transfer) {
         var list = Array.isArray(transfer) ? transfer : (transfer && Array.isArray(transfer.transfer) ? transfer.transfer : []);
@@ -6927,9 +6929,9 @@
                 return;
             }
             var data = structuredClone(message);
-            setTimeout(function () {
+            native.postTask(function () {
                 dispatchWindowMessage(data, origin, global, ports);
-            }, 0);
+            });
             return;
         }
         postToFrame(0, id, message, ports, origin, target, "");
@@ -7007,11 +7009,11 @@
             closed = true;
         });
         function deliverToScope(m) {
-            setTimeout(function () {
+            native.postTask(function () {
                 if (!closed) {
                     scope._emit("message", { data: m.data, origin: "", lastEventId: "", source: null, ports: m.ports });
                 }
-            }, 0);
+            });
         }
         define(this, "_post", function (data, ports) {
             if (closed) {
@@ -7031,11 +7033,11 @@
         scope.postMessage = function (message, transfer) {
             var data = structuredClone(message);
             var ports = transferredPorts(transfer);
-            setTimeout(function () {
+            native.postTask(function () {
                 if (!closed) {
                     worker._emit("message", { data: data, origin: "", lastEventId: "", source: null, ports: ports });
                 }
-            }, 0);
+            });
         };
         scope.close = function () {
             closed = true;
