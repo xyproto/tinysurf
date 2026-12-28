@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="harness.js"></script>
+<script>
+var events = [];
+</script>
+<script async src="fixtures/count.js?static" onload="events.push('static')"></script>
+</head>
+<body>
+<script>
+var order = [];
+["a", "b", "c"].forEach(function (name) {
+    var script = document.createElement("script");
+    script.async = false;
+    script.src = "fixtures/count.js?" + name;
+    script.onload = function () { order.push(name); };
+    document.head.appendChild(script);
+});
+var missing = document.createElement("script");
+missing.src = "fixtures/does-not-exist.js";
+missing.onload = function () { events.push("missing-load"); };
+missing.onerror = function () { events.push("missing-error"); };
+document.head.appendChild(missing);
+window.addEventListener("load", function () {
+    test("external scripts fire load and error before window load", function () {
+        assertEquals(events.sort().join(), "missing-error,static");
+        assertEquals(window.scriptRuns, 4);
+    });
+    test("scripts with async=false run in insertion order", function () {
+        assertEquals(order.join(), "a,b,c");
+    });
+    test("async defaults to true for created scripts", function () {
+        var script = document.createElement("script");
+        assertEquals(script.async, true);
+        script.async = false;
+        assertEquals(script.async, false);
+        assertEquals(script.hasAttribute("async"), false);
+        script.async = true;
+        assertEquals(script.hasAttribute("async"), true);
+    });
+    done();
+});
+</script>
+</body>
+</html>

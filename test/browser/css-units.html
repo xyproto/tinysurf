@@ -1,0 +1,125 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="harness.js"></script>
+<style>
+html { font-size: 16px; }
+#frac { font-size: 13.6px; }
+#frac div { height: 1px; }
+#em { width: 10em; }
+#mm { width: 25.4mm; }
+#pt { width: 75pt; }
+#calc-em { width: calc(10em + 4px); }
+#calc-pct { width: calc(100% / 3 * 3); }
+#parent { font-size: 20px; }
+#fs-calc { font-size: calc(1em + 4px); }
+#fs-pct { font-size: calc(50% + 2px); }
+#fs-clamp { font-size: clamp(1rem, 50px, 1.5rem); }
+#fs-min { font-size: min(3rem, 18px); }
+#lh-calc { font-size: 20px; line-height: calc(1em + 6px); }
+#lh-num { font-size: 20px; line-height: calc(3 / 2); }
+#ls { font-size: 20px; letter-spacing: calc(0.1em + 1px); word-spacing: calc(0.5em - 2px); }
+#lh-pct { font-size: 20px; line-height: 150%; }
+#lh-child { font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="frac"><div id="em"></div><div id="mm"></div><div id="pt"></div><div id="calc-em"></div><div id="calc-pct"></div></div>
+<div id="parent">
+<div id="fs-calc">a<span id="fs-inherit">b</span></div>
+<div id="fs-pct">a</div>
+<div id="fs-clamp">a</div>
+<div id="fs-min">a</div>
+</div>
+<div id="lh-calc">a</div>
+<div id="lh-num">a</div>
+<div id="ls">a b</div>
+<div id="lh-pct"><div id="lh-child">a</div></div>
+<script>
+function style(id, prop) {
+    return parseFloat(getComputedStyle(document.getElementById(id))[prop]);
+}
+function near(actual, expected, label) {
+    assert(Math.abs(actual - expected) < 0.05, label + ": expected " + expected + " but got " + actual);
+}
+test("lengths resolve while the page is still loading", function () {
+    var el = document.createElement("div");
+    el.style.fontSize = "calc(1rem + 2px)";
+    document.body.appendChild(el);
+    near(parseFloat(getComputedStyle(el).fontSize), 18, "rem during load");
+    el.remove();
+});
+function computed(css, prop) {
+    var el = document.createElement("div");
+    el.setAttribute("style", css);
+    document.body.appendChild(el);
+    var value = getComputedStyle(el)[prop];
+    el.remove();
+    return value;
+}
+window.addEventListener("load", function () {
+test("lengths in fractional units are not rounded per unit", function () {
+    assertEquals(document.getElementById("em").offsetWidth, 136, "10em at 13.6px");
+    assertEquals(document.getElementById("mm").offsetWidth, 96, "25.4mm");
+    assertEquals(document.getElementById("pt").offsetWidth, 100, "75pt");
+    assertEquals(document.getElementById("calc-em").offsetWidth, 140, "calc(10em + 4px)");
+    assertEquals(document.getElementById("calc-pct").offsetWidth, document.getElementById("frac").offsetWidth, "calc thirds");
+});
+test("viewport units cover the viewport", function () {
+    var el = document.createElement("div");
+    el.style.cssText = "position:absolute;left:0;top:0;width:100vw;height:100vh";
+    document.body.appendChild(el);
+    var w = el.offsetWidth, h = el.offsetHeight;
+    el.style.width = "50vw";
+    el.style.height = "50vh";
+    assert(Math.abs(el.offsetWidth * 2 - w) <= 1, "50vw is half of 100vw");
+    assert(Math.abs(el.offsetHeight * 2 - h) <= 1, "50vh is half of 100vh");
+    assertEquals(h, window.innerHeight, "100vh");
+    el.remove();
+});
+test("math functions apply to font-size", function () {
+    near(style("fs-calc", "fontSize"), 24, "calc(1em + 4px)");
+    near(style("fs-inherit", "fontSize"), 24, "inherited");
+    near(style("fs-pct", "fontSize"), 12, "calc(50% + 2px)");
+    near(style("fs-clamp", "fontSize"), 24, "clamp()");
+    near(style("fs-min", "fontSize"), 18, "min()");
+});
+test("math functions apply to line-height and spacing", function () {
+    near(style("lh-calc", "lineHeight"), 26, "calc length");
+    near(style("lh-num", "lineHeight"), 30, "calc number");
+    assertEquals(document.getElementById("lh-calc").offsetHeight, 26, "used length");
+    assertEquals(document.getElementById("lh-num").offsetHeight, 30, "used number");
+    near(style("ls", "letterSpacing"), 3, "letter-spacing");
+    near(style("ls", "wordSpacing"), 8, "word-spacing");
+});
+test("percentage line-height inherits as a length", function () {
+    near(style("lh-child", "lineHeight"), 30, "inherited line-height");
+});
+test("the minimum text size does not change em lengths", function () {
+    assertEquals(computed("font-size:5px;width:10em", "width"), "50px");
+});
+test("small, large and dynamic viewport units", function () {
+    ["dvh", "svh", "lvh", "dvw", "svw", "lvw", "dvmin", "svmax"].forEach(function (unit) {
+        assertEquals(computed("width:3px;width:50" + unit, "width"), computed("width:50" + unit.slice(1), "width"), unit);
+    });
+});
+test("text-decoration accepts style, colour and thickness", function () {
+    ["underline dotted", "underline 2px", "red underline", "underline solid rgb(1, 2, 3) from-font", "dashed 10% underline"].forEach(function (value) {
+        assert(computed("text-decoration:none;text-decoration:" + value, "textDecoration").indexOf("underline") >= 0, value);
+    });
+    ["underline underline", "none underline", "dotted dashed", "banana"].forEach(function (value) {
+        assert(computed("text-decoration:underline;text-decoration:line-through;text-decoration:" + value, "textDecoration").indexOf("line-through") >= 0, value);
+    });
+});
+test("oklch and oklab colours", function () {
+    assertEquals(computed("color:oklch(62.8% 0.2577 29.23)", "color"), "rgb(255, 0, 0)");
+    assertEquals(computed("color:oklch(1 0 none)", "color"), "rgb(255, 255, 255)");
+    assertEquals(computed("color:oklab(0 0 0 / 50%)", "color"), "rgba(0, 0, 0, 0.502)");
+    assertEquals(computed("color:rgb(1, 2, 3);color:oklch(1 0)", "color"), "rgb(1, 2, 3)");
+});
+done();
+});
+</script>
+</body>
+</html>
