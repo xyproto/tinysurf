@@ -102,6 +102,7 @@ static nserror schedule_remove(void (*callback)(void *p), void *p)
 nserror headless_schedule(int tival, void (*callback)(void *p), void *p)
 {
 	struct nscallback *nscb;
+	struct nscallback **link;
 	struct timeval tv;
 	nserror ret;
 
@@ -124,9 +125,12 @@ nserror headless_schedule(int tival, void (*callback)(void *p), void *p)
 	nscb->callback = callback;
 	nscb->p = p;
 
-	/* add to list front */
-	nscb->next = schedule_list;
-	schedule_list = nscb;
+	link = &schedule_list;
+	while (*link != NULL && !timercmp(&(*link)->tv, &nscb->tv, >)) {
+		link = &(*link)->next;
+	}
+	nscb->next = *link;
+	*link = nscb;
 
 	return NSERROR_OK;
 }
