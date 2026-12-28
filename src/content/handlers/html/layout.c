@@ -3223,8 +3223,17 @@ line_height(const css_unit_ctx *unit_len_ctx, const css_computed_style *style)
 	}
 
 	if (lhtype == CSS_LINE_HEIGHT_NUMBER || lhunit == CSS_UNIT_PCT) {
+		if (css_unit_len2css_px(
+			    style, unit_len_ctx, F_1, CSS_UNIT_EM) <
+		    unit_len_ctx->font_size_minimum) {
+			lhvalue = FMUL(lhvalue,
+				       unit_len_ctx->font_size_minimum);
+			lhunit = CSS_UNIT_PX;
+		} else {
+			lhunit = CSS_UNIT_EM;
+		}
 		line_height = css_unit_len2device_px(
-			style, unit_len_ctx, lhvalue, CSS_UNIT_EM);
+			style, unit_len_ctx, lhvalue, lhunit);
 
 		if (lhtype != CSS_LINE_HEIGHT_NUMBER)
 			line_height = FDIV(line_height, F_100);

@@ -563,6 +563,17 @@ static void html_css_process_modified_styles(void *pw)
 }
 
 /* exported function documented in html/css.h */
+bool html_css_has_modified(const html_content *c)
+{
+	for (unsigned int i = 0; i != c->stylesheet_count; i++) {
+		if (c->stylesheets[i].modified) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/* exported function documented in html/css.h */
 void html_css_process_pending(html_content *c)
 {
 	guit->misc->schedule(-1, html_css_process_modified_styles, c);

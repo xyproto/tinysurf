@@ -41,7 +41,7 @@
 #undef NSCSS_IMPORT_TRACE
 
 /** Screen DPI in fixed point units: defaults to 90, which RISC OS uses */
-css_fixed nscss_screen_dpi = F_90;
+css_fixed nscss_screen_dpi = F_96;
 
 struct content_css_data;
 

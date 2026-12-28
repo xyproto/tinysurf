@@ -452,8 +452,8 @@ static void html_get_dimensions(html_content *htmlc)
 	css_fixed device_dpi = nscss_screen_dpi;
 	unsigned f_size;
 	unsigned f_min;
-	unsigned w;
-	unsigned h;
+	unsigned w = 0;
+	unsigned h = 0;
 	union content_msg_data msg_data = {
 		.getdims =
 			{
@@ -1728,8 +1728,14 @@ void html_schedule_reformat(html_content *htmlc, uint64_t delay)
 /* exported interface documented in html/private.h */
 void html_flush_layout(html_content *htmlc)
 {
+	if (htmlc != NULL && htmlc->unit_len_ctx.font_size_default == 0) {
+		html_get_dimensions(htmlc);
+	}
 	if (htmlc == NULL || htmlc->layout == NULL || htmlc->reflowing) {
 		return;
+	}
+	if (html_css_has_modified(htmlc)) {
+		html_css_process_pending(htmlc);
 	}
 	if (htmlc->rebuild_pending) {
 		guit->misc->schedule(-1, html_rebuild_cb, htmlc);

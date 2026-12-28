@@ -305,11 +305,16 @@ css_select_results *nscss_get_style(nscss_select_ctx *ctx,
 	css_select_results *styles;
 	int pseudo_element;
 	css_error error;
+	css_unit_ctx unit_ctx = *unit_len_ctx;
+
+	if (ctx->parent_style == NULL || ctx->root_style != NULL) {
+		unit_ctx.root_style = ctx->root_style;
+	}
 
 	/* Select style for node */
 	error = css_select_style(ctx->ctx,
 				 n,
-				 unit_len_ctx,
+				 &unit_ctx,
 				 media,
 				 inline_style,
 				 &selection_handler,
@@ -329,7 +334,7 @@ css_select_results *nscss_get_style(nscss_select_ctx *ctx,
 		error = css_computed_style_compose(
 			ctx->parent_style,
 			styles->styles[CSS_PSEUDO_ELEMENT_NONE],
-			unit_len_ctx,
+			&unit_ctx,
 			&composed);
 		if (error != CSS_OK) {
 			css_select_results_destroy(styles);
@@ -361,7 +366,7 @@ css_select_results *nscss_get_style(nscss_select_ctx *ctx,
 		error = css_computed_style_compose(
 			styles->styles[CSS_PSEUDO_ELEMENT_NONE],
 			styles->styles[pseudo_element],
-			unit_len_ctx,
+			&unit_ctx,
 			&composed);
 		if (error != CSS_OK) {
 			/* TODO: perhaps this shouldn't be quite so
