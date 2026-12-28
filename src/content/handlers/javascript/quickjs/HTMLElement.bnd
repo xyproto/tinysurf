@@ -74,6 +74,8 @@ getter HTMLElement::onemptied();
 setter HTMLElement::onemptied();
 getter HTMLElement::onended();
 setter HTMLElement::onended();
+getter HTMLElement::onerror();
+setter HTMLElement::onerror();
 getter HTMLElement::onfocus();
 setter HTMLElement::onfocus();
 getter HTMLElement::oninput();

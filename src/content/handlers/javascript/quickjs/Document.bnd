@@ -642,6 +642,8 @@ getter Document::onemptied();
 setter Document::onemptied();
 getter Document::onended();
 setter Document::onended();
+getter Document::onerror();
+setter Document::onerror();
 getter Document::onfocus();
 setter Document::onfocus();
 getter Document::oninput();
