@@ -855,13 +855,248 @@ static uint32_t linear_to_srgb8(double v)
 	return (uint32_t)(fmin(fmax(v, 0), 1) * 255 + 0.5);
 }
 
+static double srgb8_to_linear(uint32_t v)
+{
+	double c = (v & 0xff) / 255.0;
+
+	return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+static uint32_t oklab_to_argb(const double lab[3], double alpha)
+{
+	double l = lab[0] + 0.3963377774 * lab[1] + 0.2158037573 * lab[2];
+	double m = lab[0] - 0.1055613458 * lab[1] - 0.0638541728 * lab[2];
+	double s = lab[0] - 0.0894841775 * lab[1] - 1.2914855480 * lab[2];
+
+	l = l * l * l;
+	m = m * m * m;
+	s = s * s * s;
+
+	return ((uint32_t)(alpha * 255 + 0.5) << 24) |
+	       (linear_to_srgb8(4.0767416621 * l - 3.3077115913 * m +
+				0.2309699292 * s)
+		<< 16) |
+	       (linear_to_srgb8(-1.2684380046 * l + 2.6097574011 * m -
+				0.3413193965 * s)
+		<< 8) |
+	       linear_to_srgb8(-0.0041960863 * l - 0.7034186147 * m +
+			       1.7076147010 * s);
+}
+
+static void argb_to_oklab(uint32_t argb, double lab[3])
+{
+	double r = srgb8_to_linear(argb >> 16);
+	double g = srgb8_to_linear(argb >> 8);
+	double b = srgb8_to_linear(argb);
+	double l = cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+	double m = cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+	double s = cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+
+	lab[0] = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+	lab[1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+	lab[2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+}
+
+static bool token_is(const css_token *token, const char *name)
+{
+	size_t len = strlen(name);
+
+	return token != NULL && token->idata != NULL &&
+	       lwc_string_length(token->idata) == len &&
+	       strncasecmp(lwc_string_data(token->idata), name, len) == 0;
+}
+
+static bool parse_mix_percentage(const parserutils_vector *vector,
+				 int32_t *ctx,
+				 double *percentage)
+{
+	const css_token *token;
+	size_t consumed = 0;
+
+	consumeWhitespace(vector, ctx);
+	token = parserutils_vector_peek(vector, *ctx);
+	if (token == NULL || token->type != CSS_TOKEN_PERCENTAGE) {
+		return true;
+	}
+	if (*percentage >= 0) {
+		return false;
+	}
+	*percentage = FIXTOFLT(
+		css__number_from_lwc_string(token->idata, false, &consumed));
+	parserutils_vector_iterate(vector, ctx);
+	consumeWhitespace(vector, ctx);
+	return *percentage >= 0 && *percentage <= 100;
+}
+
+static double mix_hue(double from, double to, double weight, const char *method)
+{
+	double delta = to - from;
+
+	if (method[0] == 's') {
+		if (delta > 180) {
+			from += 360;
+		} else if (delta < -180) {
+			to += 360;
+		}
+	} else if (method[0] == 'l') {
+		if (delta > 0 && delta < 180) {
+			from += 360;
+		} else if (delta > -180 && delta <= 0) {
+			to += 360;
+		}
+	} else if (method[0] == 'i') {
+		if (delta < 0) {
+			to += 360;
+		}
+	} else if (delta > 0) {
+		from += 360;
+	}
+	return from * (1 - weight) + to * weight;
+}
+
+static bool parse_color_mix(css_language *c,
+			    const parserutils_vector *vector,
+			    int32_t *ctx,
+			    uint32_t *result)
+{
+	static const char *const spaces[] = {
+		"srgb", "srgb-linear", "oklab", "oklch"};
+	static const char *const methods[] = {
+		"shorter", "longer", "increasing", "decreasing"};
+	const char *method = methods[0];
+	const css_token *token;
+	uint32_t colours[2];
+	double weights[2] = {-1, -1}, v[2][3], alpha[2], mixed[3];
+	double sum, weight, a;
+	int space;
+
+	consumeWhitespace(vector, ctx);
+	if (!token_is(parserutils_vector_iterate(vector, ctx), "in")) {
+		return false;
+	}
+	consumeWhitespace(vector, ctx);
+	token = parserutils_vector_iterate(vector, ctx);
+	for (space = 0; space < 4 && !token_is(token, spaces[space]); space++)
+		;
+	if (space == 4) {
+		return false;
+	}
+	consumeWhitespace(vector, ctx);
+	token = parserutils_vector_iterate(vector, ctx);
+	if (space == 3 && token != NULL && token->type == CSS_TOKEN_IDENT) {
+		int i;
+
+		for (i = 0; i < 4 && !token_is(token, methods[i]); i++)
+			;
+		if (i == 4) {
+			return false;
+		}
+		method = methods[i];
+		consumeWhitespace(vector, ctx);
+		if (!token_is(parserutils_vector_iterate(vector, ctx), "hue")) {
+			return false;
+		}
+		consumeWhitespace(vector, ctx);
+		token = parserutils_vector_iterate(vector, ctx);
+	}
+
+	for (int i = 0; i < 2; i++) {
+		uint16_t type;
+
+		if (!tokenIsChar(token, ',') ||
+		    !parse_mix_percentage(vector, ctx, &weights[i]) ||
+		    css__parse_colour_specifier(
+			    c, vector, ctx, &type, &colours[i]) != CSS_OK ||
+		    type == COLOR_CURRENT_COLOR ||
+		    !parse_mix_percentage(vector, ctx, &weights[i])) {
+			return false;
+		}
+		token = parserutils_vector_iterate(vector, ctx);
+	}
+	if (!tokenIsChar(token, ')')) {
+		return false;
+	}
+
+	if (weights[0] < 0 && weights[1] < 0) {
+		weights[0] = weights[1] = 50;
+	} else if (weights[0] < 0) {
+		weights[0] = 100 - weights[1];
+	} else if (weights[1] < 0) {
+		weights[1] = 100 - weights[0];
+	}
+	sum = weights[0] + weights[1];
+	if (sum <= 0) {
+		return false;
+	}
+	weight = weights[1] / sum;
+
+	for (int i = 0; i < 2; i++) {
+		alpha[i] = (colours[i] >> 24) / 255.0;
+		for (int j = 0; j < 3; j++) {
+			uint32_t channel = colours[i] >> (16 - 8 * j);
+
+			v[i][j] = space == 0 ? (channel & 0xff) / 255.0
+					     : srgb8_to_linear(channel);
+		}
+		if (space >= 2) {
+			argb_to_oklab(colours[i], v[i]);
+		}
+		if (space == 3) {
+			double chroma = hypot(v[i][1], v[i][2]);
+			double hue = atan2(v[i][2], v[i][1]) * 180 / M_PI;
+
+			v[i][1] = chroma;
+			v[i][2] = hue < 0 ? hue + 360 : hue;
+		}
+	}
+	if (space == 3) {
+		if (v[0][1] < 0.0004) {
+			v[0][2] = v[1][2];
+		} else if (v[1][1] < 0.0004) {
+			v[1][2] = v[0][2];
+		}
+	}
+
+	a = alpha[0] * (1 - weight) + alpha[1] * weight;
+	for (int j = 0; j < 3; j++) {
+		if (space == 3 && j == 2) {
+			mixed[j] = mix_hue(v[0][j], v[1][j], weight, method);
+		} else {
+			mixed[j] = a <= 0 ? 0
+					  : (v[0][j] * alpha[0] * (1 - weight) +
+					     v[1][j] * alpha[1] * weight) /
+						    a;
+		}
+	}
+	a *= fmin(sum / 100, 1);
+
+	if (space == 3) {
+		double chroma = mixed[1], hue = mixed[2] * M_PI / 180;
+
+		mixed[1] = chroma * cos(hue);
+		mixed[2] = chroma * sin(hue);
+	}
+	if (space >= 2) {
+		*result = oklab_to_argb(mixed, a);
+	} else {
+		*result = (uint32_t)(a * 255 + 0.5) << 24;
+		for (int j = 0; j < 3; j++) {
+			*result |= (space == 0
+					    ? (uint32_t)(mixed[j] * 255 + 0.5)
+					    : linear_to_srgb8(mixed[j]))
+				   << (16 - 8 * j);
+		}
+	}
+	return true;
+}
+
 static bool parse_ok_colour(const parserutils_vector *vector,
 			    int32_t *ctx,
 			    bool polar,
 			    uint32_t *result)
 {
 	const css_token *token;
-	double lightness, a, b, alpha = 1, l, m, s;
+	double lightness, a, b, alpha = 1;
 
 	if (!parse_ok_component(vector, ctx, false, 1, &lightness) ||
 	    !parse_ok_component(vector, ctx, false, 0.4, &a) ||
@@ -890,22 +1125,7 @@ static bool parse_ok_colour(const parserutils_vector *vector,
 		b = chroma * sin(hue);
 	}
 
-	l = lightness + 0.3963377774 * a + 0.2158037573 * b;
-	m = lightness - 0.1055613458 * a - 0.0638541728 * b;
-	s = lightness - 0.0894841775 * a - 1.2914855480 * b;
-	l = l * l * l;
-	m = m * m * m;
-	s = s * s * s;
-
-	*result = ((uint32_t)(alpha * 255 + 0.5) << 24) |
-		  (linear_to_srgb8(4.0767416621 * l - 3.3077115913 * m +
-				   0.2309699292 * s)
-		   << 16) |
-		  (linear_to_srgb8(-1.2684380046 * l + 2.6097574011 * m -
-				   0.3413193965 * s)
-		   << 8) |
-		  linear_to_srgb8(-0.0041960863 * l - 0.7034186147 * m +
-				  1.7076147010 * s);
+	*result = oklab_to_argb((const double[3]){lightness, a, b}, alpha);
 	return true;
 }
 
@@ -1227,6 +1447,10 @@ css_error css__parse_colour_specifier(css_language *c,
 					     ctx,
 					     name[3] == 'c' || name[3] == 'C',
 					     result)) {
+				goto invalid;
+			}
+		} else if (token_is(token, "color-mix")) {
+			if (!parse_color_mix(c, vector, ctx, result)) {
 				goto invalid;
 			}
 		} else {

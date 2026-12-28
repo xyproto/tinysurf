@@ -556,6 +556,7 @@ const stringmap_entry stringmap[LAST_KNOWN] = {
 	SMAP("self-start"),
 	SMAP("self-end"),
 	SMAP("contents"),
+	SMAP("flow-root"),
 	SMAP("inline-flex"),
 	SMAP("flex-start"),
 	SMAP("flex-end"),

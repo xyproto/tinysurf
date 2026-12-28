@@ -1487,6 +1487,14 @@ static void layout_minmax_block(struct box *block,
 }
 
 
+static bool layout_is_flow_root(const struct box *box)
+{
+	return box->type == BOX_BLOCK && box->style != NULL &&
+	       css_computed_display_static(box->style) ==
+		       CSS_DISPLAY_FLOW_ROOT;
+}
+
+
 /**
  * Find next block that current margin collapses to.
  *
@@ -1554,6 +1562,7 @@ static struct box *layout_next_margin_block(const css_unit_ctx *unit_len_ctx,
 			    (box->style &&
 			     css_computed_overflow_y(box->style) !=
 				     CSS_OVERFLOW_VISIBLE) ||
+			    layout_is_flow_root(box) ||
 			    (box->type == BOX_INLINE_CONTAINER &&
 			     !box_is_first_child(box))) {
 				/* Collapse to this box; return it */
@@ -1564,7 +1573,7 @@ static struct box *layout_next_margin_block(const css_unit_ctx *unit_len_ctx,
 
 		/* Find next box */
 		if (box->type == BOX_BLOCK && !box->object && box->children &&
-		    box->style &&
+		    box->style && !layout_is_flow_root(box) &&
 		    css_computed_overflow_y(box->style) ==
 			    CSS_OVERFLOW_VISIBLE) {
 			/* Down into children. */
@@ -4368,7 +4377,8 @@ bool layout_block_context(struct box *block,
 		    box->flags & IFRAME) {
 			if (lh__box_is_object(box) == false && box->style &&
 			    (overflow_x != CSS_OVERFLOW_VISIBLE ||
-			     overflow_y != CSS_OVERFLOW_VISIBLE)) {
+			     overflow_y != CSS_OVERFLOW_VISIBLE ||
+			     layout_is_flow_root(box))) {
 				/* box establishes new block formatting context
 				 * so available width may be diminished due to
 				 * floats. */
@@ -4492,7 +4502,8 @@ bool layout_block_context(struct box *block,
 		if (box->type == BOX_FLEX ||
 		    (box->type == BOX_BLOCK && box->style &&
 		     (overflow_x != CSS_OVERFLOW_VISIBLE ||
-		      overflow_y != CSS_OVERFLOW_VISIBLE))) {
+		      overflow_y != CSS_OVERFLOW_VISIBLE ||
+		      layout_is_flow_root(box)))) {
 
 			if (box->type == BOX_FLEX) {
 				if (!layout_flex(box, box->width, content)) {

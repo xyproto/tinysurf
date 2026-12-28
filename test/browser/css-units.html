@@ -118,6 +118,39 @@ test("oklch and oklab colours", function () {
     assertEquals(computed("color:oklab(0 0 0 / 50%)", "color"), "rgba(0, 0, 0, 0.502)");
     assertEquals(computed("color:rgb(1, 2, 3);color:oklch(1 0)", "color"), "rgb(1, 2, 3)");
 });
+test("color-mix in rectangular and polar spaces", function () {
+    var cases = {
+        "color-mix(in srgb, red, blue)": "rgb(128, 0, 128)",
+        "color-mix(in srgb, red 25%, blue)": "rgb(64, 0, 191)",
+        "color-mix(in srgb, 25% red, blue)": "rgb(64, 0, 191)",
+        "color-mix(in srgb, white 100%, black)": "rgb(255, 255, 255)",
+        "color-mix(in srgb-linear, white, black)": "rgb(188, 188, 188)",
+        "color-mix(in oklab, white, black)": "rgb(99, 99, 99)",
+        "color-mix(in oklch, white, black)": "rgb(99, 99, 99)",
+        "color-mix(in oklch shorter hue, red, red)": "rgb(255, 0, 0)",
+        "color-mix(in srgb, red 50%, transparent)": "rgba(255, 0, 0, 0.502)",
+        "color-mix(in srgb, red 20%, red 30%)": "rgba(255, 0, 0, 0.502)"
+    };
+    Object.keys(cases).forEach(function (value) {
+        assertEquals(computed("color:" + value, "color"), cases[value], value);
+    });
+    ["color-mix(red, blue)", "color-mix(in srgb, red)", "color-mix(in srgb, red 0%, blue 0%)", "color-mix(in srgb shorter hue, red, blue)"].forEach(function (value) {
+        assertEquals(computed("color:rgb(1, 2, 3);color:" + value, "color"), "rgb(1, 2, 3)", value);
+    });
+});
+test("flow-root contains floats and margins", function () {
+    var root = document.createElement("div");
+    root.style.display = "flow-root";
+    root.innerHTML = "<div style='float:left;width:10px;height:40px'></div>";
+    document.body.appendChild(root);
+    assertEquals(getComputedStyle(root).display, "flow-root");
+    assertEquals(root.offsetHeight, 40, "floats");
+    root.innerHTML = "<div style='margin:15px 0;height:10px'></div>";
+    assertEquals(root.offsetHeight, 40, "margins");
+    root.style.display = "block";
+    assertEquals(root.offsetHeight, 10, "block margins collapse through");
+    root.remove();
+});
 done();
 });
 </script>

@@ -129,6 +129,7 @@ static const box_type box_map[] = {
 	BOX_FLEX, /* CSS_DISPLAY_GRID */
 	BOX_INLINE_FLEX, /* CSS_DISPLAY_INLINE_GRID */
 	BOX_NONE, /* CSS_DISPLAY_CONTENTS */
+	BOX_BLOCK, /* CSS_DISPLAY_FLOW_ROOT */
 };
 
 

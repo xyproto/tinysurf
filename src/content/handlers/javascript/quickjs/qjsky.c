@@ -2034,6 +2034,8 @@ static const char *qjsky_css_display(uint8_t v)
 		return "inline-grid";
 	case CSS_DISPLAY_CONTENTS:
 		return "contents";
+	case CSS_DISPLAY_FLOW_ROOT:
+		return "flow-root";
 	default:
 		return "none";
 	}
