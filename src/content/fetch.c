@@ -47,6 +47,7 @@
 #include "utils/messages.h"
 #include "utils/nsurl.h"
 #include "utils/ring.h"
+#include "utils/utils.h"
 #include "tinysurf/misc.h"
 #include "desktop/gui_internal.h"
 
@@ -171,6 +172,17 @@ static bool fetch_dispatch_job(struct fetch *fetch)
 	}
 }
 
+static int fetch_host_limit(const struct fetch *fetch)
+{
+	int limit = nsoption_int(max_fetchers_per_host);
+#ifdef WITH_CURL
+	if (fetch_curl_multiplexes(fetch->url)) {
+		return max(limit, nsoption_int(max_fetchers) * 2 / 3);
+	}
+#endif
+	return limit;
+}
+
 /**
  * Choose and dispatch a single job. Return false if we failed to dispatch
  * anything.
@@ -190,7 +202,7 @@ static bool fetch_choose_and_dispatch(void)
 		int countbyhost;
 		RING_COUNTBYLWCHOST(
 			struct fetch, fetch_ring, countbyhost, queueitem->host);
-		if (countbyhost < nsoption_int(max_fetchers_per_host)) {
+		if (countbyhost < fetch_host_limit(queueitem)) {
 			/* We can dispatch this item in theory */
 			return fetch_dispatch_job(queueitem);
 		}

@@ -38,4 +38,6 @@ nserror fetch_curl_register(void);
 
 void *fetch_curl_connection(const nsurl *url);
 
+bool fetch_curl_multiplexes(nsurl *url);
+
 #endif

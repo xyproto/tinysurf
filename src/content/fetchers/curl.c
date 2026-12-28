@@ -200,6 +200,70 @@ static hashmap_parameters_t curl_fetch_ssl_hashmap_parameters = {
 
 static hashmap_t *curl_fetch_ssl_hashmap = NULL;
 
+static void *curl_fetch_multiplex_value_alloc(void *key)
+{
+	return calloc(1, sizeof(bool));
+}
+
+static hashmap_parameters_t curl_fetch_multiplex_hashmap_parameters = {
+	.key_clone = (hashmap_key_clone_t)nsurl_ref,
+	.key_destroy = (hashmap_key_destroy_t)nsurl_unref,
+	.key_eq = curl_fetch_ssl_key_eq,
+	.key_hash = curl_fetch_ssl_key_hash,
+	.value_alloc = curl_fetch_multiplex_value_alloc,
+	.value_destroy = free,
+};
+
+static hashmap_t *curl_fetch_multiplex_hashmap = NULL;
+
+static bool fetch_curl_url_is_https(const nsurl *url)
+{
+	lwc_string *scheme = nsurl_get_component(url, NSURL_SCHEME);
+	bool match = false;
+
+	if (scheme == NULL) {
+		return false;
+	}
+	if (lwc_string_isequal(scheme, corestring_lwc_https, &match) !=
+	    lwc_error_ok) {
+		match = false;
+	}
+	lwc_string_unref(scheme);
+
+	return match;
+}
+
+static void fetch_curl_note_http_version(nsurl *url, bool multiplexes)
+{
+	bool *known;
+
+	if (!fetch_curl_url_is_https(url)) {
+		return;
+	}
+
+	known = hashmap_lookup(curl_fetch_multiplex_hashmap, url);
+	if (known == NULL && multiplexes) {
+		known = hashmap_insert(curl_fetch_multiplex_hashmap, url);
+	}
+	if (known != NULL) {
+		*known = multiplexes;
+	}
+}
+
+bool fetch_curl_multiplexes(nsurl *url)
+{
+	bool *known;
+
+	if (curl_fetch_multiplex_hashmap == NULL ||
+	    !fetch_curl_url_is_https(url)) {
+		return false;
+	}
+
+	known = hashmap_lookup(curl_fetch_multiplex_hashmap, url);
+
+	return known != NULL && *known;
+}
+
 /** SSL certificate info */
 struct cert_info {
 	X509 *cert; /**< Pointer to certificate */
@@ -368,6 +432,8 @@ static void fetch_curl_finalise(lwc_string *scheme)
 		NSLOG(tinysurf, DEBUG, "Cleaning up SSL cert chain hashmap");
 		hashmap_destroy(curl_fetch_ssl_hashmap);
 		curl_fetch_ssl_hashmap = NULL;
+		hashmap_destroy(curl_fetch_multiplex_hashmap);
+		curl_fetch_multiplex_hashmap = NULL;
 	}
 
 	/* Free anything remaining in the cached curl handle ring */
@@ -1842,6 +1908,7 @@ static void fetch_curl_poll(lwc_string *scheme_ignored)
 			      "curl_multi_perform: %i %s",
 			      codem,
 			      curl_multi_strerror(codem));
+			inside_curl = false;
 			return;
 		}
 	} while (codem == CURLM_CALL_MULTI_PERFORM);
@@ -1878,7 +1945,7 @@ static int fetch_curl_progress(void *clientp,
 	fetch_msg msg;
 
 	if (f->abort) {
-		return 0;
+		return 1;
 	}
 
 	msg.type = FETCH_PROGRESS;
@@ -2036,7 +2103,9 @@ static size_t fetch_curl_header(char *data, size_t size, size_t nmemb, void *_f)
 #define SKIP_ST(o)                                                             \
 	for (i = (o); i < (int)size && (data[i] == ' ' || data[i] == '\t'); i++)
 
-	if (12 < size && strncasecmp(data, "Location:", 9) == 0) {
+	if (6 < size && strncmp(data, "HTTP/", 5) == 0) {
+		fetch_curl_note_http_version(f->url, data[5] == '2');
+	} else if (12 < size && strncasecmp(data, "Location:", 9) == 0) {
 		/* extract Location header */
 		free(f->location);
 		f->location = malloc(size);
@@ -2134,6 +2203,16 @@ void *fetch_curl_connection(const nsurl *url)
 }
 
 
+#if LIBCURL_VERSION_NUM >= 0x072f00
+static bool fetch_curl_has_http2(void)
+{
+	const curl_version_info_data *info = curl_version_info(
+		CURLVERSION_NOW);
+
+	return info != NULL && (info->features & CURL_VERSION_HTTP2) != 0;
+}
+#endif
+
 /* exported function documented in content/fetchers/curl.h */
 nserror fetch_curl_register(void)
 {
@@ -2200,6 +2279,9 @@ nserror fetch_curl_register(void)
 		SETOPT(CURLMOPT_MAX_TOTAL_CONNECTIONS, (long)maxconnects);
 		SETOPT(CURLMOPT_MAX_HOST_CONNECTIONS,
 		       (long)nsoption_int(max_fetchers_per_host));
+#if LIBCURL_VERSION_NUM >= 0x072b00
+		SETOPT(CURLMOPT_PIPELINING, CURLPIPE_MULTIPLEX);
+#endif
 	}
 #endif
 
@@ -2231,8 +2313,16 @@ nserror fetch_curl_register(void)
 		SETOPT(CURLOPT_VERBOSE, 1L);
 	}
 
-	/* Currently we explode if curl uses HTTP2, so force 1.1. */
+#if LIBCURL_VERSION_NUM >= 0x072f00
+	if (fetch_curl_has_http2()) {
+		SETOPT(CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_2TLS);
+		SETOPT(CURLOPT_PIPEWAIT, 1L);
+	} else {
+		SETOPT(CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+	}
+#else
 	SETOPT(CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
+#endif
 
 	SETOPT(CURLOPT_WRITEFUNCTION, fetch_curl_data);
 	SETOPT(CURLOPT_HEADERFUNCTION, fetch_curl_header);
@@ -2345,6 +2435,14 @@ nserror fetch_curl_register(void)
 		NSLOG(tinysurf,
 		      CRITICAL,
 		      "Unable to initialise SSL certificate hashmap");
+		return NSERROR_NOMEM;
+	}
+
+	curl_fetch_multiplex_hashmap = hashmap_create(
+		&curl_fetch_multiplex_hashmap_parameters);
+	if (curl_fetch_multiplex_hashmap == NULL) {
+		hashmap_destroy(curl_fetch_ssl_hashmap);
+		curl_fetch_ssl_hashmap = NULL;
 		return NSERROR_NOMEM;
 	}
 
