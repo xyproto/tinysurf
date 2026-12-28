@@ -324,7 +324,7 @@ void browser_window_recalculate_iframes(struct browser_window *bw)
 	for (index = 0; index < bw->iframe_count; index++) {
 		window = bw->iframes[index];
 
-		if (window != NULL) {
+		if (window != NULL && window->box != NULL) {
 			browser_window_handle_scrollbars(window);
 		}
 	}
