@@ -341,6 +341,7 @@ dom_exception dom_html_select_element_get_value(dom_html_select_element *ele,
 
 			return err;
 		}
+		dom_node_unref(option);
 	}
 
 	*value = NULL;
@@ -362,7 +363,8 @@ dom_exception dom_html_select_element_set_value(dom_html_select_element *ele,
 	dom_exception err;
 	uint32_t idx, len;
 	dom_node *option;
-	bool selected;
+	dom_string *option_value;
+	bool found = false;
 	dom_html_options_collection *col;
 
 	err = _dom_html_select_element_make_collection(ele, &col);
@@ -378,32 +380,32 @@ dom_exception dom_html_select_element_set_value(dom_html_select_element *ele,
 	for (idx = 0; idx < len; idx++) {
 		err = dom_html_options_collection_item(col, idx, &option);
 		if (err != DOM_NO_ERR) {
-			dom_html_options_collection_unref(col);
-			return err;
+			break;
 		}
 
-		err = dom_html_option_element_get_selected(
-			(dom_html_option_element *)option, &selected);
+		option_value = NULL;
+		err = dom_html_option_element_get_value(
+			(dom_html_option_element *)option, &option_value);
+		if (err == DOM_NO_ERR) {
+			bool match = !found && option_value != NULL &&
+				     dom_string_isequal(option_value, value);
+
+			err = dom_html_option_element_set_selected(
+				(dom_html_option_element *)option, match);
+			found |= match;
+		}
+		if (option_value != NULL) {
+			dom_string_unref(option_value);
+		}
+		dom_node_unref(option);
 		if (err != DOM_NO_ERR) {
-			dom_html_options_collection_unref(col);
-			dom_node_unref(option);
-			return err;
-		}
-
-		if (selected) {
-			err = dom_html_option_element_set_value(
-				(dom_html_option_element *)option, value);
-
-			dom_html_options_collection_unref(col);
-			dom_node_unref(option);
-
-			return err;
+			break;
 		}
 	}
 
 	dom_html_options_collection_unref(col);
 
-	return DOM_NO_ERR;
+	return err;
 }
 
 /**

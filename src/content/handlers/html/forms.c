@@ -536,8 +536,9 @@ static struct form_control *invent_fake_gadget(dom_node *node)
 
 /* documented in html_internal.h */
 struct form_control *
-html_forms_get_control_for_node(struct form *forms, dom_node *node)
+html_forms_get_control_for_node(html_content *htmlc, dom_node *node)
 {
+	struct form *forms = htmlc->forms;
 	struct form *f;
 	struct form_control *ctl = NULL;
 	dom_exception err;
@@ -549,6 +550,11 @@ html_forms_get_control_for_node(struct form *forms, dom_node *node)
 			if (ctl->node == node)
 				return ctl;
 		}
+	}
+
+	for (ctl = htmlc->orphan_controls; ctl != NULL; ctl = ctl->next) {
+		if (ctl->node == node)
+			return ctl;
 	}
 
 	/* Step two, extract the node's name so we can construct a gadget. */
@@ -581,6 +587,9 @@ html_forms_get_control_for_node(struct form *forms, dom_node *node)
 
 	if (ds_name != NULL)
 		dom_string_unref(ds_name);
+
+	if (ctl != NULL && ctl->form == NULL)
+		form_add_orphan(&htmlc->orphan_controls, ctl);
 
 	return ctl;
 }

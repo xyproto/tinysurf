@@ -651,6 +651,7 @@ html_create_html_data(html_content *c, const http_parameter *params)
 	c->num_objects = 0;
 	c->object_list = NULL;
 	c->forms = NULL;
+	c->orphan_controls = NULL;
 	c->imagemaps = NULL;
 	c->bw = NULL;
 	c->frameset = NULL;
@@ -1427,6 +1428,24 @@ static void html_free_layout(html_content *htmlc)
 	}
 }
 
+static void
+html_free_orphan_controls(html_content *htmlc, struct form_control *focused)
+{
+	struct form_control *control, *next;
+
+	for (control = htmlc->orphan_controls; control != NULL;
+	     control = next) {
+		next = control->next;
+		if (control == focused || control->type == GADGET_FILE) {
+			continue;
+		}
+		if (htmlc->visible_select_menu == control) {
+			htmlc->visible_select_menu = NULL;
+		}
+		form_free_control(control);
+	}
+}
+
 static dom_node **html_detach_iframes(html_content *htmlc, int *count)
 {
 	struct browser_window *bw = htmlc->bw;
@@ -1621,6 +1640,9 @@ static void html_rebuild_layout(html_content *htmlc)
 			ctl->box = NULL;
 		}
 	}
+	for (ctl = htmlc->orphan_controls; ctl != NULL; ctl = ctl->next) {
+		ctl->box = NULL;
+	}
 
 	iframe_nodes = html_detach_iframes(htmlc, &iframe_count);
 
@@ -1629,6 +1651,7 @@ static void html_rebuild_layout(html_content *htmlc)
 	html_free_layout(htmlc);
 	htmlc->bctx = NULL;
 	htmlc->layout = NULL;
+	html_free_orphan_controls(htmlc, focus_gadget);
 
 	html_css_refresh_detached(htmlc);
 	nscss_clear_node_data(html);
@@ -1788,6 +1811,9 @@ static void html_destroy(struct content *c)
 		g = f->prev;
 
 		form_free(f);
+	}
+	while (html->orphan_controls != NULL) {
+		form_free_control(html->orphan_controls);
 	}
 
 	imagemap_destroy(html);
@@ -2244,7 +2270,7 @@ static void html__set_file_gadget_filename(struct content *c,
 	form_gadget_update_value(gadget, utf8_fn);
 
 	/* corestring_dom___ns_key_file_name_node_data */
-	if (dom_node_set_user_data((dom_node *)file_box->gadget->node,
+	if (dom_node_set_user_data((dom_node *)gadget->node,
 				   corestring_dom___ns_key_file_name_node_data,
 				   strdup(fn),
 				   html__dom_user_data_handler,
@@ -2254,7 +2280,9 @@ static void html__set_file_gadget_filename(struct content *c,
 	}
 
 	/* Redraw box. */
-	html__redraw_a_box(html, file_box);
+	if (file_box != NULL) {
+		html__redraw_a_box(html, file_box);
+	}
 }
 
 void html_set_file_gadget_filename(struct hlcache_handle *hl,

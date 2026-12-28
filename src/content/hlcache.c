@@ -23,6 +23,9 @@
 
 #include <assert.h>
 #include <stdlib.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 #include <string.h>
 
 #include "utils/http.h"
@@ -116,6 +119,7 @@ static void hlcache_clean(void *force_clean_flag)
 {
 	hlcache_entry *entry, *next;
 	bool force_clean = (force_clean_flag != NULL);
+	bool cleaned = false;
 
 	for (entry = hlcache->content_list; entry != NULL; entry = next) {
 		next = entry->next;
@@ -158,10 +162,19 @@ static void hlcache_clean(void *force_clean_flag)
 
 		/* Destroy entry */
 		free(entry);
+		cleaned = true;
 	}
 
 	/* Attempt to clean the llcache */
 	llcache_clean(false);
+
+#ifdef __GLIBC__
+	if (cleaned && !force_clean) {
+		malloc_trim(0);
+	}
+#else
+	(void)cleaned;
+#endif
 
 	/* Re-schedule ourselves */
 	guit->misc->schedule(hlcache->params.bg_clean_time,

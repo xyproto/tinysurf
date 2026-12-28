@@ -265,6 +265,8 @@ static void nscss_dom_user_data_handler(dom_node_operation operation,
 
 	case DOM_NODE_IMPORTED:
 	case DOM_NODE_ADOPTED:
+		break;
+
 	case DOM_NODE_DELETED:
 		error = css_libcss_node_data_handler(&selection_handler,
 						     CSS_NODE_DELETED,

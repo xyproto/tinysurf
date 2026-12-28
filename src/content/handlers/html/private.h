@@ -182,6 +182,8 @@ typedef struct html_content {
 	bool shadow_seen;
 	/** Forms, in reverse order to document. */
 	struct form *forms;
+	/** Controls that do not belong to a form */
+	struct form_control *orphan_controls;
 	/** Hash table of imagemaps. */
 	struct imagemap **imagemaps;
 
@@ -353,7 +355,7 @@ dom_hubbub_error html_process_script(void *ctx, dom_node *node);
 /* in html/forms.c */
 struct form *html_forms_get_forms(const char *docenc, dom_html_document *doc);
 struct form_control *
-html_forms_get_control_for_node(struct form *forms, dom_node *node);
+html_forms_get_control_for_node(html_content *htmlc, dom_node *node);
 
 
 /* in html/css_fetcher.c */

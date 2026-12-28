@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="harness.js"></script>
+</head>
+<body>
+<input id="text" value="abc" autofocus><input id="check" type="checkbox" checked>
+<textarea id="area">area</textarea>
+<select id="select"><option>one</option></select>
+<button id="button">go</button>
+<div id="source"><p>a <b>b</b></p><p>c</p></div>
+<div id="target"></div>
+<script>
+function id(name) { return document.getElementById(name); }
+function rebuild() {
+    var el = document.createElement("p");
+    el.textContent = "x";
+    document.body.appendChild(el);
+    var height = el.offsetHeight;
+    el.remove();
+    document.body.offsetHeight;
+    return height;
+}
+window.addEventListener("load", function () {
+    test("controls outside forms survive layout rebuilds", function () {
+        id("text").focus();
+        for (var i = 0; i < 5; i++) {
+            assert(rebuild() > 0, "layout is up to date");
+        }
+        assert(id("text").offsetWidth > 0, "text field is rendered");
+        assertEquals(id("text").value, "abc");
+        assertEquals(id("check").checked, true);
+        assertEquals(id("area").value, "area");
+    });
+    test("removing a focused control during a rebuild is safe", function () {
+        id("text").remove();
+        rebuild();
+        id("area").focus();
+        id("area").style.display = "none";
+        rebuild();
+        id("area").style.display = "";
+        assert(rebuild() > 0, "layout is up to date");
+        assert(id("area").offsetWidth > 0, "textarea is rendered again");
+    });
+    test("select options added later are used after a rebuild", function () {
+        var width = id("select").offsetWidth;
+        id("select").add(new Option("a considerably longer option", "", true, true));
+        rebuild();
+        assert(id("select").offsetWidth > width, "select grows with its options");
+    });
+    test("setting a select's value picks the matching option", function () {
+        var select = document.createElement("select");
+        ["a", "b", "c"].forEach(function (v) { select.add(new Option(v.toUpperCase(), v)); });
+        select.value = "b";
+        assertEquals(select.selectedIndex, 1);
+        assertEquals(select.value, "b");
+        assertEquals(select.options[0].value, "a");
+    });
+    test("importNode copies a subtree", function () {
+        id("target").appendChild(document.importNode(id("source"), true));
+        assertEquals(id("target").textContent, id("source").textContent);
+    });
+    done();
+});
+</script>
+</body>
+</html>

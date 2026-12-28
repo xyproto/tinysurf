@@ -1478,6 +1478,20 @@ void form_add_control(struct form *form, struct form_control *control)
 
 
 /* exported interface documented in html/form_internal.h */
+void form_add_orphan(struct form_control **orphans,
+		     struct form_control *control)
+{
+	control->orphans = orphans;
+	control->prev = NULL;
+	control->next = *orphans;
+	if (*orphans != NULL) {
+		(*orphans)->prev = control;
+	}
+	*orphans = control;
+	dom_node_ref((dom_node *)control->node);
+}
+
+/* exported interface documented in html/form_internal.h */
 void form_free_control(struct form_control *control)
 {
 	struct form_control *c;
@@ -1551,6 +1565,18 @@ void form_free_control(struct form_control *control)
 				break;
 			}
 		}
+	}
+
+	if (control->orphans != NULL) {
+		if (control->prev != NULL) {
+			control->prev->next = control->next;
+		} else {
+			*control->orphans = control->next;
+		}
+		if (control->next != NULL) {
+			control->next->prev = control->prev;
+		}
+		dom_node_unref((dom_node *)control->node);
 	}
 
 	if (control->node_value != NULL) {

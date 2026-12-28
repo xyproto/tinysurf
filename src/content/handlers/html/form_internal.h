@@ -116,6 +116,7 @@ struct form_control {
 
 	struct form_control *prev; /**< Previous control in this form */
 	struct form_control *next; /**< Next control in this form. */
+	struct form_control **orphans; /**< List owning a formless control */
 };
 
 /** Form submit method. */
@@ -213,6 +214,9 @@ void form_add_control(struct form *form, struct form_control *control);
  * \param  control  structure to free
  */
 void form_free_control(struct form_control *control);
+
+void form_add_orphan(struct form_control **orphans,
+		     struct form_control *control);
 
 
 /**
