@@ -27,20 +27,22 @@ css_error css__set_letter_spacing_from_hint(const css_hint *hint,
 {
 	return set_letter_spacing(style,
 				  hint->status,
-				  hint->data.length.value,
+				  (css_fixed_or_calc)(hint->data.length.value),
 				  hint->data.length.unit);
 }
 
 css_error css__initial_letter_spacing(css_select_state *state)
 {
-	return set_letter_spacing(
-		state->computed, CSS_LETTER_SPACING_NORMAL, 0, CSS_UNIT_PX);
+	return set_letter_spacing(state->computed,
+				  CSS_LETTER_SPACING_NORMAL,
+				  (css_fixed_or_calc)0,
+				  CSS_UNIT_PX);
 }
 
 css_error
 css__copy_letter_spacing(const css_computed_style *from, css_computed_style *to)
 {
-	css_fixed length = 0;
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_letter_spacing(from, &length, &unit);
 
@@ -55,7 +57,7 @@ css_error css__compose_letter_spacing(const css_computed_style *parent,
 				      const css_computed_style *child,
 				      css_computed_style *result)
 {
-	css_fixed length = 0;
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type = get_letter_spacing(child, &length, &unit);
 

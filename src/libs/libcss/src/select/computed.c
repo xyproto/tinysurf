@@ -53,7 +53,22 @@ compute_absolute_gap(css_computed_style *style,
 static css_error compute_absolute_clip(css_computed_style *style,
 				       const css_hint_length *ex_size);
 static css_error compute_absolute_line_height(css_computed_style *style,
-					      const css_hint_length *ex_size);
+					      const css_hint_length *ex_size,
+					      const css_unit_ctx *unit_ctx);
+static css_error compute_calc_font_size(const css_computed_style *parent,
+					css_computed_style *style,
+					const css_unit_ctx *unit_ctx);
+static css_error
+compute_absolute_spacing(css_computed_style *style,
+			 const css_hint_length *ex_size,
+			 const css_unit_ctx *unit_ctx,
+			 uint8_t (*get)(const css_computed_style *style,
+					css_fixed_or_calc *len,
+					css_unit *unit),
+			 css_error (*set)(css_computed_style *style,
+					  uint8_t type,
+					  css_fixed_or_calc len,
+					  css_unit unit));
 static css_error compute_absolute_margins(css_computed_style *style,
 					  const css_hint_length *ex_size);
 static css_error compute_absolute_padding(css_computed_style *style,
@@ -405,7 +420,7 @@ uint8_t css_computed_letter_spacing(const css_computed_style *style,
 				    css_fixed *length,
 				    css_unit *unit)
 {
-	return get_letter_spacing(style, length, unit);
+	return calc_get(get_letter_spacing, style, length, unit, 0);
 }
 
 uint8_t
@@ -441,7 +456,7 @@ uint8_t css_computed_word_spacing(const css_computed_style *style,
 				  css_fixed *length,
 				  css_unit *unit)
 {
-	return get_word_spacing(style, length, unit);
+	return calc_get(get_word_spacing, style, length, unit, 0);
 }
 
 uint8_t css_computed_writing_mode(const css_computed_style *style)
@@ -489,7 +504,7 @@ uint8_t css_computed_font_size(const css_computed_style *style,
 			       css_fixed *length,
 			       css_unit *unit)
 {
-	return get_font_size(style, length, unit);
+	return calc_get(get_font_size, style, length, unit, 0);
 }
 
 uint8_t css_computed_border_top_width(const css_computed_style *style,
@@ -853,7 +868,7 @@ uint8_t css_computed_line_height(const css_computed_style *style,
 				 css_fixed *length,
 				 css_unit *unit)
 {
-	return get_line_height(style, length, unit);
+	return calc_get(get_line_height, style, length, unit, 0);
 }
 
 uint8_t
@@ -928,6 +943,35 @@ uint8_t css_computed_max_width(const css_computed_style *style,
 			       css_unit *unit)
 {
 	return calc_get(get_max_width, style, length, unit, CSS_MAX_WIDTH_NONE);
+}
+
+static css_error calc_device_px(const css_computed_style *style,
+				const css_unit_ctx *unit_ctx,
+				int available_px,
+				lwc_string *expr,
+				css_fixed *px_out)
+{
+	css_unit unit;
+	css_error error = css_calculator_calculate(
+		style->calc,
+		unit_ctx,
+		available_px < 0
+			? -1
+			: css_unit_device2css_px(INTTOFIX(available_px),
+						 unit_ctx->device_dpi),
+		expr,
+		style,
+		&unit,
+		px_out);
+
+	if (error == CSS_OK) {
+		if (unit != CSS_UNIT_PX) {
+			return CSS_INVALID;
+		}
+		*px_out = css_unit_snap(
+			css_unit_css2device_px(*px_out, unit_ctx->device_dpi));
+	}
+	return error;
 }
 
 css_error css_computed_calc_px(const css_computed_style *style,
@@ -1013,13 +1057,8 @@ css_error css_computed_calc_px(const css_computed_style *style,
 	if (unit != CSS_UNIT_CALC) {
 		return CSS_INVALID;
 	}
-	error = css_calculator_calculate(style->calc,
-					 unit_ctx,
-					 available_px,
-					 value.calc,
-					 style,
-					 &unit,
-					 &value.value);
+	error = calc_device_px(
+		style, unit_ctx, available_px, value.calc, &value.value);
 	if (error == CSS_OK) {
 		*px_out = FIXTOINT(value.value);
 		switch (property) {
@@ -1061,13 +1100,11 @@ uint8_t css_computed_width_px(const css_computed_style *style,
 	case CSS_WIDTH_SET:
 		switch (unit) {
 		case CSS_UNIT_CALC:
-			if (css_calculator_calculate(style->calc,
-						     unit_ctx,
-						     available_px,
-						     value.calc,
-						     style,
-						     &unit,
-						     &value.value) == CSS_OK) {
+			if (calc_device_px(style,
+					   unit_ctx,
+					   available_px,
+					   value.calc,
+					   &value.value) == CSS_OK) {
 				type = CSS_WIDTH_SET;
 				*px_out = FIXTOINT(value.value);
 				if (*px_out < 0) {
@@ -1392,7 +1429,7 @@ uint8_t css_computed_column_width(const css_computed_style *style,
 				  css_fixed *length,
 				  css_unit *unit)
 {
-	return get_column_width(style, length, unit);
+	return calc_get(get_column_width, style, length, unit, 0);
 }
 
 uint8_t css_computed_display(const css_computed_style *style, bool root)
@@ -1620,18 +1657,22 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 
 	/* Get reference font-size for relative sizes. */
 	if (parent != NULL) {
-		psize.status = get_font_size(parent,
-					     &psize.data.length.value,
-					     &psize.data.length.unit);
+		psize.status = css_computed_font_size(parent,
+						      &psize.data.length.value,
+						      &psize.data.length.unit);
 		if (psize.status != CSS_FONT_SIZE_DIMENSION) {
 			return CSS_BADPARM;
 		}
 		ref_length = &psize.data.length;
 	}
 
-	size.status = get_font_size(style,
-				    &size.data.length.value,
-				    &size.data.length.unit);
+	error = compute_calc_font_size(parent, style, unit_ctx);
+	if (error != CSS_OK)
+		return error;
+
+	size.status = css_computed_font_size(style,
+					     &size.data.length.value,
+					     &size.data.length.unit);
 
 	error = css_unit_compute_absolute_font_size(ref_length,
 						    unit_ctx->root_style,
@@ -1642,7 +1683,7 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 
 	error = set_font_size(style,
 			      size.status,
-			      size.data.length.value,
+			      (css_fixed_or_calc)size.data.length.value,
 			      size.data.length.unit);
 	if (error != CSS_OK)
 		return error;
@@ -1716,7 +1757,9 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 		return error;
 
 	/* Fix up line-height (must be before vertical-align) */
-	error = compute_absolute_line_height(style, &ex_size.data.length);
+	error = compute_absolute_line_height(style,
+					     &ex_size.data.length,
+					     unit_ctx);
 	if (error != CSS_OK)
 		return error;
 
@@ -1791,10 +1834,11 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 		return error;
 
 	/* Fix up letter-spacing */
-	error = compute_absolute_length(style,
-					&ex_size.data.length,
-					get_letter_spacing,
-					set_letter_spacing);
+	error = compute_absolute_spacing(style,
+					 &ex_size.data.length,
+					 unit_ctx,
+					 get_letter_spacing,
+					 set_letter_spacing);
 	if (error != CSS_OK)
 		return error;
 
@@ -1814,10 +1858,11 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 		return error;
 
 	/* Fix up word-spacing */
-	error = compute_absolute_length(style,
-					&ex_size.data.length,
-					get_word_spacing,
-					set_word_spacing);
+	error = compute_absolute_spacing(style,
+					 &ex_size.data.length,
+					 unit_ctx,
+					 get_word_spacing,
+					 set_word_spacing);
 	if (error != CSS_OK)
 		return error;
 
@@ -1830,10 +1875,11 @@ css_error css__compute_absolute_values(const css_computed_style *parent,
 		return error;
 
 	/* Fix up column-width */
-	error = compute_absolute_length(style,
-					&ex_size.data.length,
-					get_column_width,
-					set_column_width);
+	error = compute_absolute_spacing(style,
+					 &ex_size.data.length,
+					 unit_ctx,
+					 get_column_width,
+					 set_column_width);
 	if (error != CSS_OK)
 		return error;
 
@@ -2144,27 +2190,128 @@ compute_absolute_clip(css_computed_style *style, const css_hint_length *ex_size)
  * \return CSS_OK on success
  */
 css_error compute_absolute_line_height(css_computed_style *style,
-				       const css_hint_length *ex_size)
+				       const css_hint_length *ex_size,
+				       const css_unit_ctx *unit_ctx)
 {
-	css_fixed length = 0;
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
 	css_unit unit = CSS_UNIT_PX;
 	uint8_t type;
-	css_error error;
 
 	type = get_line_height(style, &length, &unit);
-
-	if (type == CSS_LINE_HEIGHT_DIMENSION) {
-		if (unit == CSS_UNIT_EX) {
-			length = FMUL(length, ex_size->value);
-			unit = ex_size->unit;
-		}
-
-		error = set_line_height(style, type, length, unit);
-		if (error != CSS_OK)
-			return error;
+	if (type != CSS_LINE_HEIGHT_DIMENSION || unit == CSS_UNIT_PX ||
+	    unit == CSS_UNIT_LH) {
+		return CSS_OK;
 	}
 
-	return CSS_OK;
+	if (unit == CSS_UNIT_CALC) {
+		css_fixed value = 0;
+
+		if (css_calculator_calculate(style->calc,
+					     unit_ctx,
+					     css_unit_len2css_px(style,
+								 unit_ctx,
+								 F_1,
+								 CSS_UNIT_EM),
+					     length.calc,
+					     style,
+					     &unit,
+					     &value) != CSS_OK ||
+		    (unit != CSS_UNIT_PX && unit != CSS_UNIT_CALC)) {
+			return set_line_height(style,
+					       CSS_LINE_HEIGHT_NORMAL,
+					       (css_fixed_or_calc)0,
+					       CSS_UNIT_PX);
+		}
+		if (unit == CSS_UNIT_CALC) {
+			type = CSS_LINE_HEIGHT_NUMBER;
+		}
+		length.value = value < 0 ? 0 : value;
+	} else {
+		if (unit == CSS_UNIT_EX) {
+			length.value = FMUL(length.value, ex_size->value);
+			unit = ex_size->unit;
+		} else if (unit == CSS_UNIT_PCT) {
+			length.value = FDIV(length.value, F_100);
+			unit = CSS_UNIT_EM;
+		}
+		length.value = css_unit_len2css_px(
+			style, unit_ctx, length.value, unit);
+	}
+
+	return set_line_height(style, type, length, CSS_UNIT_PX);
+}
+
+css_error compute_calc_font_size(const css_computed_style *parent,
+				 css_computed_style *style,
+				 const css_unit_ctx *unit_ctx)
+{
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
+	css_unit unit = CSS_UNIT_PX;
+	css_fixed parent_px, value = 0;
+
+	if (get_font_size(style, &length, &unit) != CSS_FONT_SIZE_DIMENSION ||
+	    unit != CSS_UNIT_CALC) {
+		return CSS_OK;
+	}
+
+	parent_px = css_unit_len2css_px(parent, unit_ctx, F_1, CSS_UNIT_EM);
+	if (css_calculator_calculate(style->calc,
+				     unit_ctx,
+				     parent_px,
+				     length.calc,
+				     parent,
+				     &unit,
+				     &value) != CSS_OK ||
+	    unit != CSS_UNIT_PX) {
+		value = parent_px;
+	}
+
+	return set_font_size(style,
+			     CSS_FONT_SIZE_DIMENSION,
+			     (css_fixed_or_calc)(value < 0 ? 0 : value),
+			     CSS_UNIT_PX);
+}
+
+css_error
+compute_absolute_spacing(css_computed_style *style,
+			 const css_hint_length *ex_size,
+			 const css_unit_ctx *unit_ctx,
+			 uint8_t (*get)(const css_computed_style *style,
+					css_fixed_or_calc *len,
+					css_unit *unit),
+			 css_error (*set)(css_computed_style *style,
+					  uint8_t type,
+					  css_fixed_or_calc len,
+					  css_unit unit))
+{
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
+	css_unit unit = CSS_UNIT_PX;
+	css_fixed value = 0;
+
+	if (get(style, &length, &unit) != CSS_LETTER_SPACING_SET ||
+	    unit != CSS_UNIT_CALC) {
+		return compute_absolute_length_calc(style, ex_size, get, set);
+	}
+
+	if (css_calculator_calculate(
+		    style->calc,
+		    unit_ctx,
+		    css_unit_len2css_px(style, unit_ctx, F_1, CSS_UNIT_EM),
+		    length.calc,
+		    style,
+		    &unit,
+		    &value) != CSS_OK ||
+	    unit != CSS_UNIT_PX) {
+		return set(style,
+			   CSS_LETTER_SPACING_NORMAL,
+			   (css_fixed_or_calc)0,
+			   CSS_UNIT_PX);
+	}
+
+	return set(style,
+		   CSS_LETTER_SPACING_SET,
+		   (css_fixed_or_calc)value,
+		   CSS_UNIT_PX);
 }
 
 /**

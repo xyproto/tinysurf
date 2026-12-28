@@ -46,7 +46,7 @@ set_column_gap(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_column_rule_style(style, 0, 0, CSS_UNIT_PX); */
 /* set_column_rule_width(style, 0, 0, CSS_UNIT_PX); */
 /* set_column_span(style, 0, 0, CSS_UNIT_PX); */
-/* set_column_width(style, 0, 0, CSS_UNIT_PX); */
+set_column_width(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_content(style, 0, 0, CSS_UNIT_PX); */
 /* set_counter_increment(style, 0, 0, CSS_UNIT_PX); */
 /* set_counter_reset(style, 0, 0, CSS_UNIT_PX); */
@@ -62,7 +62,7 @@ set_flex_basis(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_flex_wrap(style, 0, 0, CSS_UNIT_PX); */
 /* set_float(style, 0, 0, CSS_UNIT_PX); */
 /* set_font_family(style, 0, 0, CSS_UNIT_PX); */
-/* set_font_size(style, 0, 0, CSS_UNIT_PX); */
+set_font_size(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_font_style(style, 0, 0, CSS_UNIT_PX); */
 /* set_font_variant(style, 0, 0, CSS_UNIT_PX); */
 /* set_font_weight(style, 0, 0, CSS_UNIT_PX); */
@@ -82,8 +82,8 @@ set_flex_basis(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 set_height(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_justify_content(style, 0, 0, CSS_UNIT_PX); */
 set_left(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
-/* set_letter_spacing(style, 0, 0, CSS_UNIT_PX); */
-/* set_line_height(style, 0, 0, CSS_UNIT_PX); */
+set_letter_spacing(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
+set_line_height(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_list_style_image(style, 0, 0, CSS_UNIT_PX); */
 /* set_list_style_position(style, 0, 0, CSS_UNIT_PX); */
 /* set_list_style_type(style, 0, 0, CSS_UNIT_PX); */
@@ -130,6 +130,6 @@ set_top(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_white_space(style, 0, 0, CSS_UNIT_PX); */
 /* set_widows(style, 0, 0, CSS_UNIT_PX); */
 set_width(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
-/* set_word_spacing(style, 0, 0, CSS_UNIT_PX); */
+set_word_spacing(style, 0, (css_fixed_or_calc)0, CSS_UNIT_PX);
 /* set_writing_mode(style, 0, 0, CSS_UNIT_PX); */
 /* set_z_index(style, 0, 0, CSS_UNIT_PX); */

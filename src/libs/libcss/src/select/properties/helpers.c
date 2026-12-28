@@ -301,39 +301,46 @@ css_error css__cascade_length_auto_calc(uint32_t opv,
 	return CSS_OK;
 }
 
-css_error css__cascade_length_normal(
-	uint32_t opv,
-	css_style *style,
-	css_select_state *state,
-	css_error (*fun)(css_computed_style *, uint8_t, css_fixed, css_unit))
+css_error css__cascade_length_normal(uint32_t opv,
+				     css_style *style,
+				     css_select_state *state,
+				     css_error (*fun)(css_computed_style *,
+						      uint8_t,
+						      css_fixed_or_calc,
+						      css_unit))
 {
 	uint16_t value = CSS_LETTER_SPACING_INHERIT;
-	css_fixed length = 0;
-	uint32_t unit = UNIT_PX;
+	css_fixed_or_calc length = (css_fixed_or_calc)0;
+	uint32_t unit = CSS_UNIT_PX;
+	uint32_t snum = 0;
 
 	if (hasFlagValue(opv) == false) {
 		switch (getValue(opv)) {
 		case LETTER_SPACING_SET:
 			value = CSS_LETTER_SPACING_SET;
-			length = *((css_fixed *)style->bytecode);
-			advance_bytecode(style, sizeof(length));
-			unit = *((uint32_t *)style->bytecode);
+			length.value = *((css_fixed *)style->bytecode);
+			advance_bytecode(style, sizeof(length.value));
+			unit = css__to_css_unit(*((uint32_t *)style->bytecode));
 			advance_bytecode(style, sizeof(unit));
 			break;
 		case LETTER_SPACING_NORMAL:
 			value = CSS_LETTER_SPACING_NORMAL;
 			break;
 		case LETTER_SPACING_CALC:
+			value = CSS_LETTER_SPACING_SET;
 			advance_bytecode(style, sizeof(unit));
-			advance_bytecode(style, sizeof(unit)); // TODO
-			return CSS_OK;
+			snum = *((uint32_t *)style->bytecode);
+			advance_bytecode(style, sizeof(snum));
+			unit = CSS_UNIT_CALC;
+			css__stylesheet_string_get(style->sheet,
+						   snum,
+						   &length.calc);
+			break;
 		default:
 			assert(0 && "Invalid value");
 			break;
 		}
 	}
-
-	unit = css__to_css_unit(unit);
 
 	if (css__outranks_existing(getOpcode(opv),
 				   isImportant(opv),

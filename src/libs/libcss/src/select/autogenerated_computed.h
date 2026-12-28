@@ -276,12 +276,12 @@ struct css_computed_style_i {
 	css_fixed_or_calc column_gap;
 	css_color column_rule_color;
 	css_fixed column_rule_width;
-	css_fixed column_width;
+	css_fixed_or_calc column_width;
 	css_fixed fill_opacity;
 	css_fixed_or_calc flex_basis;
 	css_fixed flex_grow;
 	css_fixed flex_shrink;
-	css_fixed font_size;
+	css_fixed_or_calc font_size;
 	lwc_string *grid_area;
 	lwc_string *grid_auto_columns;
 	lwc_string *grid_auto_flow;
@@ -297,8 +297,8 @@ struct css_computed_style_i {
 	lwc_string *grid_template_rows;
 	css_fixed_or_calc height;
 	css_fixed_or_calc left;
-	css_fixed letter_spacing;
-	css_fixed line_height;
+	css_fixed_or_calc letter_spacing;
+	css_fixed_or_calc line_height;
 	lwc_string *list_style_image;
 	css_fixed_or_calc margin_bottom;
 	css_fixed_or_calc margin_left;
@@ -328,7 +328,7 @@ struct css_computed_style_i {
 	css_fixed vertical_align;
 	int32_t widows;
 	css_fixed_or_calc width;
-	css_fixed word_spacing;
+	css_fixed_or_calc word_spacing;
 	int32_t z_index;
 };
 

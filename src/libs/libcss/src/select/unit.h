@@ -23,6 +23,8 @@ css_fixed css_unit_len2px_mq(const css_unit_ctx *ctx,
 			     const css_fixed length,
 			     const css_unit unit);
 
+css_fixed css_unit_snap(const css_fixed length);
+
 /**
  * Convert relative font size units to absolute units.
  *

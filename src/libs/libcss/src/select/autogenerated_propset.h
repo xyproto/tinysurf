@@ -910,16 +910,31 @@ static inline css_error set_column_span(css_computed_style *style, uint8_t type)
 
 static inline css_error set_column_width(css_computed_style *style,
 					 uint8_t type,
-					 css_fixed length,
+					 css_fixed_or_calc length,
 					 css_unit unit)
 {
+	uint32_t orig_bits = (style->i.bits[COLUMN_WIDTH_INDEX] &
+			      COLUMN_WIDTH_MASK) >>
+			     COLUMN_WIDTH_SHIFT;
+
+	/* 7bits: uuuuutt : unit | type */
+	if ((orig_bits & 0x3) == CSS_COLUMN_WIDTH_SET) {
+		if ((orig_bits & 0x7c) >> 2 == CSS_UNIT_CALC) {
+			lwc_string_unref(style->i.column_width.calc);
+		}
+	}
+
 	uint32_t *bits = &style->i.bits[COLUMN_WIDTH_INDEX];
 
 	/* 7bits: uuuuutt : unit | type */
 	*bits = (*bits & ~COLUMN_WIDTH_MASK) |
 		((((uint32_t)type & 0x3) | (unit << 2)) << COLUMN_WIDTH_SHIFT);
 
-	style->i.column_width = length;
+	if (unit == CSS_UNIT_CALC) {
+		style->i.column_width.calc = lwc_string_ref(length.calc);
+	} else {
+		style->i.column_width.value = length.value;
+	}
 
 	return CSS_OK;
 }
@@ -1371,16 +1386,31 @@ static inline css_error set_font_family(css_computed_style *style,
 
 static inline css_error set_font_size(css_computed_style *style,
 				      uint8_t type,
-				      css_fixed length,
+				      css_fixed_or_calc length,
 				      css_unit unit)
 {
+	uint32_t orig_bits = (style->i.bits[FONT_SIZE_INDEX] &
+			      FONT_SIZE_MASK) >>
+			     FONT_SIZE_SHIFT;
+
+	/* 9bits: uuuuutttt : unit | type */
+	if ((orig_bits & 0xf) == CSS_FONT_SIZE_DIMENSION) {
+		if ((orig_bits & 0x1f0) >> 4 == CSS_UNIT_CALC) {
+			lwc_string_unref(style->i.font_size.calc);
+		}
+	}
+
 	uint32_t *bits = &style->i.bits[FONT_SIZE_INDEX];
 
 	/* 9bits: uuuuutttt : unit | type */
 	*bits = (*bits & ~FONT_SIZE_MASK) |
 		((((uint32_t)type & 0xf) | (unit << 4)) << FONT_SIZE_SHIFT);
 
-	style->i.font_size = length;
+	if (unit == CSS_UNIT_CALC) {
+		style->i.font_size.calc = lwc_string_ref(length.calc);
+	} else {
+		style->i.font_size.value = length.value;
+	}
 
 	return CSS_OK;
 }
@@ -1924,9 +1954,20 @@ static inline css_error set_left(css_computed_style *style,
 
 static inline css_error set_letter_spacing(css_computed_style *style,
 					   uint8_t type,
-					   css_fixed length,
+					   css_fixed_or_calc length,
 					   css_unit unit)
 {
+	uint32_t orig_bits = (style->i.bits[LETTER_SPACING_INDEX] &
+			      LETTER_SPACING_MASK) >>
+			     LETTER_SPACING_SHIFT;
+
+	/* 7bits: uuuuutt : unit | type */
+	if ((orig_bits & 0x3) == CSS_LETTER_SPACING_SET) {
+		if ((orig_bits & 0x7c) >> 2 == CSS_UNIT_CALC) {
+			lwc_string_unref(style->i.letter_spacing.calc);
+		}
+	}
+
 	uint32_t *bits = &style->i.bits[LETTER_SPACING_INDEX];
 
 	/* 7bits: uuuuutt : unit | type */
@@ -1934,7 +1975,11 @@ static inline css_error set_letter_spacing(css_computed_style *style,
 		((((uint32_t)type & 0x3) | (unit << 2))
 		 << LETTER_SPACING_SHIFT);
 
-	style->i.letter_spacing = length;
+	if (unit == CSS_UNIT_CALC) {
+		style->i.letter_spacing.calc = lwc_string_ref(length.calc);
+	} else {
+		style->i.letter_spacing.value = length.value;
+	}
 
 	return CSS_OK;
 }
@@ -1948,16 +1993,31 @@ static inline css_error set_letter_spacing(css_computed_style *style,
 
 static inline css_error set_line_height(css_computed_style *style,
 					uint8_t type,
-					css_fixed length,
+					css_fixed_or_calc length,
 					css_unit unit)
 {
+	uint32_t orig_bits = (style->i.bits[LINE_HEIGHT_INDEX] &
+			      LINE_HEIGHT_MASK) >>
+			     LINE_HEIGHT_SHIFT;
+
+	/* 7bits: uuuuutt : unit | type */
+	if ((orig_bits & 0x3) == CSS_LINE_HEIGHT_DIMENSION) {
+		if ((orig_bits & 0x7c) >> 2 == CSS_UNIT_CALC) {
+			lwc_string_unref(style->i.line_height.calc);
+		}
+	}
+
 	uint32_t *bits = &style->i.bits[LINE_HEIGHT_INDEX];
 
 	/* 7bits: uuuuutt : unit | type */
 	*bits = (*bits & ~LINE_HEIGHT_MASK) |
 		((((uint32_t)type & 0x3) | (unit << 2)) << LINE_HEIGHT_SHIFT);
 
-	style->i.line_height = length;
+	if (unit == CSS_UNIT_CALC) {
+		style->i.line_height.calc = lwc_string_ref(length.calc);
+	} else {
+		style->i.line_height.value = length.value;
+	}
 
 	return CSS_OK;
 }
@@ -3224,16 +3284,31 @@ static inline css_error set_width(css_computed_style *style,
 
 static inline css_error set_word_spacing(css_computed_style *style,
 					 uint8_t type,
-					 css_fixed length,
+					 css_fixed_or_calc length,
 					 css_unit unit)
 {
+	uint32_t orig_bits = (style->i.bits[WORD_SPACING_INDEX] &
+			      WORD_SPACING_MASK) >>
+			     WORD_SPACING_SHIFT;
+
+	/* 7bits: uuuuutt : unit | type */
+	if ((orig_bits & 0x3) == CSS_WORD_SPACING_SET) {
+		if ((orig_bits & 0x7c) >> 2 == CSS_UNIT_CALC) {
+			lwc_string_unref(style->i.word_spacing.calc);
+		}
+	}
+
 	uint32_t *bits = &style->i.bits[WORD_SPACING_INDEX];
 
 	/* 7bits: uuuuutt : unit | type */
 	*bits = (*bits & ~WORD_SPACING_MASK) |
 		((((uint32_t)type & 0x3) | (unit << 2)) << WORD_SPACING_SHIFT);
 
-	style->i.word_spacing = length;
+	if (unit == CSS_UNIT_CALC) {
+		style->i.word_spacing.calc = lwc_string_ref(length.calc);
+	} else {
+		style->i.word_spacing.value = length.value;
+	}
 
 	return CSS_OK;
 }

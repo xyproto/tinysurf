@@ -85,7 +85,7 @@ void css_calculator_unref(css_calculator *calc);
  */
 css_error css_calculator_calculate(css_calculator *calc,
 				   const css_unit_ctx *unit_ctx,
-				   int32_t available,
+				   css_fixed available,
 				   lwc_string *expr,
 				   const css_computed_style *style,
 				   css_unit *unit_out,

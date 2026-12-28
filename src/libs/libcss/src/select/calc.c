@@ -5,6 +5,7 @@
  * Copyright 2024 Daniel Silverstone <dsilvers@netsurf-browser.org>
  */
 
+#include <limits.h>
 #include "libcss/hint.h"
 
 #include "select/calc.h"
@@ -140,7 +141,7 @@ css__calculator_pop(css_calculator *calc, unit *unit, css_fixed *value)
  */
 static css_error css__normalise_unit(const css_unit_ctx *unit_ctx,
 				     const css_computed_style *style,
-				     int32_t available,
+				     css_fixed available,
 				     unit *u,
 				     css_fixed *v)
 {
@@ -176,12 +177,17 @@ static css_error css__normalise_unit(const css_unit_ctx *unit_ctx,
 		*u = UNIT_DPI;
 		return CSS_OK;
 	} else if (*u == UNIT_PCT) {
-		css_fixed pct100 = INTTOFIX(available);
 		if (available < 0) {
 			return CSS_INVALID;
 		}
-		*v = css_multiply_fixed(*v, pct100);
-		*v = css_divide_fixed(*v, F_100);
+		int64_t px = ((int64_t)*v * available) / F_100;
+
+		if (px > INT_MAX) {
+			px = INT_MAX;
+		} else if (px < INT_MIN) {
+			px = INT_MIN;
+		}
+		*v = (css_fixed)px;
 		*u = UNIT_PX;
 		return CSS_OK;
 	} else if (*u == UNIT_CALC_NUMBER) {
@@ -196,7 +202,7 @@ static css_error css__normalise_unit(const css_unit_ctx *unit_ctx,
 /* Exported function, documented in calc.h */
 css_error css_calculator_calculate(css_calculator *calc,
 				   const css_unit_ctx *unit_ctx,
-				   int32_t available,
+				   css_fixed available,
 				   lwc_string *expr,
 				   const css_computed_style *style,
 				   css_unit *unit_out,
@@ -297,7 +303,9 @@ css_error css_calculator_calculate(css_calculator *calc,
 		return CSS_INVALID;
 	}
 
-	*unit_out = css__to_css_unit(calc->stack[0].unit);
+	*unit_out = calc->stack[0].unit == UNIT_CALC_NUMBER
+			    ? CSS_UNIT_CALC
+			    : css__to_css_unit(calc->stack[0].unit);
 	*value_out = calc->stack[0].value;
 
 	return CSS_OK;

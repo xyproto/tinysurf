@@ -6,6 +6,7 @@
  * Copyright 2021 Michael Drake <tlsa@netsurf-browser.org>
  */
 
+#include <limits.h>
 #include <libcss/stylesheet.h>
 
 #include "utils/utils.h"
@@ -151,7 +152,7 @@ css_unit__font_size_px(const css_computed_style *style,
 		return font_size_default;
 	}
 
-	get_font_size(style, &font_length, &font_unit);
+	css_computed_font_size(style, &font_length, &font_unit);
 
 	if (font_unit != CSS_UNIT_PX) {
 		font_length = css_unit__absolute_len2pt(style,
@@ -259,7 +260,7 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 	case CSS_UNIT_EM:
 		return css_unit__font_size_px(ref_style,
 					      font_size_default,
-					      font_size_minimum,
+					      0,
 					      viewport_height,
 					      viewport_width);
 
@@ -269,7 +270,7 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 		}
 		return FMUL(css_unit__font_size_px(ref_style,
 						   font_size_default,
-						   font_size_minimum,
+						   0,
 						   viewport_height,
 						   viewport_width),
 			    FLTTOFIX(0.6));
@@ -280,7 +281,7 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 		}
 		return FMUL(css_unit__font_size_px(ref_style,
 						   font_size_default,
-						   font_size_minimum,
+						   0,
 						   viewport_height,
 						   viewport_width),
 			    FLTTOFIX(0.4));
@@ -319,7 +320,7 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 	case CSS_UNIT_REM:
 		return css_unit__font_size_px(root_style,
 					      font_size_default,
-					      font_size_minimum,
+					      0,
 					      viewport_height,
 					      viewport_width);
 
@@ -334,29 +335,84 @@ css_unit__px_per_unit(const css_unit_len_measure measure,
 	}
 }
 
+static css_fixed css_unit__ratio(const css_fixed length,
+				 const int64_t numerator,
+				 const int64_t denominator)
+{
+	int64_t v = (int64_t)length * numerator;
+
+	v = (v + (v < 0 ? -denominator : denominator) / 2) / denominator;
+	if (v > INT_MAX) {
+		return INT_MAX;
+	}
+	if (v < INT_MIN) {
+		return INT_MIN;
+	}
+	return (css_fixed)v;
+}
+
+/* Exported function, documented in unit.h. */
+css_fixed css_unit_snap(const css_fixed length)
+{
+	const css_fixed fraction = FIXFRAC(length);
+
+	if (fraction >= F_1 - F_1 / 64 && length < INT_MAX - F_1) {
+		return length + F_1 - fraction;
+	}
+	return length;
+}
+
+static css_fixed css_unit__len2px(const css_computed_style *style,
+				  const css_computed_style *root_style,
+				  const css_unit_ctx *ctx,
+				  const css_fixed length,
+				  const css_unit unit)
+{
+	switch (css_unit__map_viewport_units(
+		style, ctx->viewport_height, ctx->viewport_width, unit)) {
+	case CSS_UNIT_PX:
+		return length;
+
+	case CSS_UNIT_VH:
+		return css_unit__ratio(length, ctx->viewport_height, F_100);
+
+	case CSS_UNIT_VW:
+		return css_unit__ratio(length, ctx->viewport_width, F_100);
+
+	case CSS_UNIT_CM:
+		return css_unit__ratio(length, 4800, 127);
+
+	case CSS_UNIT_MM:
+		return css_unit__ratio(length, 480, 127);
+
+	case CSS_UNIT_Q:
+		return css_unit__ratio(length, 120, 127);
+
+	case CSS_UNIT_PT:
+		return css_unit__ratio(length, 4, 3);
+
+	default:
+		return css_unit__ratio(
+			length,
+			css_unit__px_per_unit(ctx->measure,
+					      style,
+					      root_style,
+					      ctx->font_size_default,
+					      ctx->font_size_minimum,
+					      ctx->viewport_height,
+					      ctx->viewport_width,
+					      unit,
+					      ctx->pw),
+			F_1);
+	}
+}
+
 /* Exported function, documented in unit.h. */
 css_fixed css_unit_len2px_mq(const css_unit_ctx *ctx,
 			     const css_fixed length,
 			     const css_unit unit)
 {
-	/* In the media query context there is no reference or root element
-	 * style, so these are hard-coded to NULL. */
-	css_fixed px_per_unit = css_unit__px_per_unit(ctx->measure,
-						      NULL,
-						      NULL,
-						      ctx->font_size_default,
-						      ctx->font_size_minimum,
-						      ctx->viewport_height,
-						      ctx->viewport_width,
-						      unit,
-						      ctx->pw);
-
-	/* Ensure we round px_per_unit to the nearest whole number of pixels:
-	 * the use of FIXTOINT() below will truncate. */
-	px_per_unit += F_0_5;
-
-	/* Calculate total number of pixels */
-	return FMUL(length, TRUNCATEFIX(px_per_unit));
+	return css_unit_snap(css_unit__len2px(NULL, NULL, ctx, length, unit));
 }
 
 /* Exported function, documented in libcss/unit.h. */
@@ -365,22 +421,8 @@ css_fixed css_unit_len2css_px(const css_computed_style *style,
 			      const css_fixed length,
 			      const css_unit unit)
 {
-	css_fixed px_per_unit = css_unit__px_per_unit(ctx->measure,
-						      style,
-						      ctx->root_style,
-						      ctx->font_size_default,
-						      ctx->font_size_minimum,
-						      ctx->viewport_height,
-						      ctx->viewport_width,
-						      unit,
-						      ctx->pw);
-
-	/* Ensure we round px_per_unit to the nearest whole number of pixels:
-	 * the use of FIXTOINT() below will truncate. */
-	px_per_unit += F_0_5;
-
-	/* Calculate total number of pixels */
-	return FMUL(length, TRUNCATEFIX(px_per_unit));
+	return css_unit_snap(
+		css_unit__len2px(style, ctx->root_style, ctx, length, unit));
 }
 
 /* Exported function, documented in libcss/unit.h. */
@@ -389,24 +431,14 @@ css_fixed css_unit_len2device_px(const css_computed_style *style,
 				 const css_fixed length,
 				 const css_unit unit)
 {
-	css_fixed px_per_unit = css_unit__px_per_unit(ctx->measure,
-						      style,
-						      ctx->root_style,
-						      ctx->font_size_default,
-						      ctx->font_size_minimum,
-						      ctx->viewport_height,
-						      ctx->viewport_width,
-						      unit,
-						      ctx->pw);
+	css_fixed px = css_unit_len2css_px(style, ctx, length, unit);
+	css_fixed device_px = css_unit_snap(
+		css_unit__ratio(px, ctx->device_dpi, F_96));
 
-	px_per_unit = css_unit_css2device_px(px_per_unit, ctx->device_dpi);
-
-	/* Ensure we round px_per_unit to the nearest whole number of pixels:
-	 * the use of FIXTOINT() below will truncate. */
-	px_per_unit += F_0_5;
-
-	/* Calculate total number of pixels */
-	return FMUL(length, TRUNCATEFIX(px_per_unit));
+	if (px >= F_1 && device_px < F_1) {
+		return F_1;
+	}
+	return device_px;
 }
 
 /**
@@ -429,9 +461,8 @@ css_unit__get_font_size(const css_computed_style *style,
 	};
 
 	if (style != NULL) {
-		enum css_font_size_e status = get_font_size(style,
-							    &size.value,
-							    &size.unit);
+		enum css_font_size_e status = css_computed_font_size(
+			style, &size.value, &size.unit);
 
 		UNUSED(status);
 

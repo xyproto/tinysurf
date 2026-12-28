@@ -7,6 +7,7 @@
 
 #include <assert.h>
 #include <string.h>
+#include <strings.h>
 
 #include "bytecode/bytecode.h"
 #include "bytecode/opcodes.h"
@@ -27,108 +28,138 @@
  * Post condition: \a *ctx is updated with the next token to process
  *                 If the input is invalid, then \a *ctx remains unchanged.
  */
+static bool ident_in(const css_token *token,
+		     const char *const *names,
+		     size_t count,
+		     size_t *index)
+{
+	size_t len = lwc_string_length(token->idata);
+	const char *data = lwc_string_data(token->idata);
+
+	for (size_t i = 0; i < count; i++) {
+		if (strlen(names[i]) == len &&
+		    strncasecmp(names[i], data, len) == 0) {
+			*index = i;
+			return true;
+		}
+	}
+	return false;
+}
+
 css_error css__parse_text_decoration(css_language *c,
 				     const parserutils_vector *vector,
 				     int32_t *ctx,
 				     css_style *result)
 {
+	static const char *const lines[] = {
+		"underline", "overline", "line-through", "blink"};
+	static const uint16_t line_values[] = {TEXT_DECORATION_UNDERLINE,
+					       TEXT_DECORATION_OVERLINE,
+					       TEXT_DECORATION_LINE_THROUGH,
+					       TEXT_DECORATION_BLINK};
+	static const char *const styles[] = {
+		"solid", "double", "dotted", "dashed", "wavy"};
+	static const char *const thicknesses[] = {"auto", "from-font"};
 	int32_t orig_ctx = *ctx;
-	css_error error = CSS_INVALID;
 	const css_token *token;
-	enum flag_value flag_value;
-	bool match = false;
+	css_error error;
+	uint16_t value = TEXT_DECORATION_NONE;
+	bool none = false, style = false, thickness = false, colour = false;
+	bool any = false;
 
-	/* IDENT([ underline || overline || line-through || blink ])
-	 * | IDENT (none, inherit) */
-	token = parserutils_vector_iterate(vector, ctx);
-	if ((token == NULL) || (token->type != CSS_TOKEN_IDENT)) {
-		*ctx = orig_ctx;
-		return CSS_INVALID;
-	}
+	token = parserutils_vector_peek(vector, *ctx);
+	if (token != NULL && token->type == CSS_TOKEN_IDENT) {
+		enum flag_value flag_value = get_css_flag_value(c, token);
 
-	flag_value = get_css_flag_value(c, token);
-
-	if (lwc_string_caseless_isequal(token->idata,
-					c->strings[INHERIT],
-					&match) == lwc_error_ok &&
-	    match) {
-		error = css_stylesheet_style_flag_value(
-			result, flag_value, CSS_PROP_TEXT_DECORATION);
-
-	} else if (lwc_string_caseless_isequal(token->idata,
-					       c->strings[NONE],
-					       &match) == lwc_error_ok &&
-		   match) {
-		error = css__stylesheet_style_appendOPV(
-			result,
-			CSS_PROP_TEXT_DECORATION,
-			0,
-			TEXT_DECORATION_NONE);
-	} else {
-		uint16_t value = 0;
-		while (token != NULL) {
-			if ((lwc_string_caseless_isequal(token->idata,
-							 c->strings[UNDERLINE],
-							 &match) ==
-				     lwc_error_ok &&
-			     match)) {
-				if ((value & TEXT_DECORATION_UNDERLINE) == 0)
-					value |= TEXT_DECORATION_UNDERLINE;
-				else {
-					*ctx = orig_ctx;
-					return CSS_INVALID;
-				}
-			} else if ((lwc_string_caseless_isequal(
-					    token->idata,
-					    c->strings[OVERLINE],
-					    &match) == lwc_error_ok &&
-				    match)) {
-				if ((value & TEXT_DECORATION_OVERLINE) == 0)
-					value |= TEXT_DECORATION_OVERLINE;
-				else {
-					*ctx = orig_ctx;
-					return CSS_INVALID;
-				}
-			} else if ((lwc_string_caseless_isequal(
-					    token->idata,
-					    c->strings[LINE_THROUGH],
-					    &match) == lwc_error_ok &&
-				    match)) {
-				if ((value & TEXT_DECORATION_LINE_THROUGH) == 0)
-					value |= TEXT_DECORATION_LINE_THROUGH;
-				else {
-					*ctx = orig_ctx;
-					return CSS_INVALID;
-				}
-			} else if ((lwc_string_caseless_isequal(
-					    token->idata,
-					    c->strings[BLINK],
-					    &match) == lwc_error_ok &&
-				    match)) {
-				if ((value & TEXT_DECORATION_BLINK) == 0)
-					value |= TEXT_DECORATION_BLINK;
-				else {
-					*ctx = orig_ctx;
-					return CSS_INVALID;
-				}
-			} else {
-				*ctx = orig_ctx;
-				return CSS_INVALID;
+		if (flag_value != FLAG_VALUE__NONE) {
+			error = css_stylesheet_style_flag_value(
+				result, flag_value, CSS_PROP_TEXT_DECORATION);
+			if (error == CSS_OK) {
+				parserutils_vector_iterate(vector, ctx);
 			}
-
-			consumeWhitespace(vector, ctx);
-
-			token = parserutils_vector_peek(vector, *ctx);
-			if (token != NULL && token->type != CSS_TOKEN_IDENT)
-				break;
-			token = parserutils_vector_iterate(vector, ctx);
+			return error;
 		}
-		error = css__stylesheet_style_appendOPV(
-			result, CSS_PROP_TEXT_DECORATION, 0, value);
 	}
 
-	if (error != CSS_OK)
-		*ctx = orig_ctx;
+	while ((token = parserutils_vector_peek(vector, *ctx)) != NULL &&
+	       !tokenIsChar(token, '!') && !tokenIsChar(token, ';')) {
+		size_t index;
 
+		if (token->type == CSS_TOKEN_IDENT &&
+		    ident_in(token, lines, 4, &index)) {
+			if (none || (value & line_values[index]) != 0) {
+				goto invalid;
+			}
+			value |= line_values[index];
+			parserutils_vector_iterate(vector, ctx);
+		} else if (token->type == CSS_TOKEN_IDENT &&
+			   ident_in(token,
+				    (const char *const[]){"none"},
+				    1,
+				    &index)) {
+			if (none || value != 0) {
+				goto invalid;
+			}
+			none = true;
+			parserutils_vector_iterate(vector, ctx);
+		} else if (token->type == CSS_TOKEN_IDENT &&
+			   ident_in(token, styles, 5, &index)) {
+			if (style) {
+				goto invalid;
+			}
+			style = true;
+			parserutils_vector_iterate(vector, ctx);
+		} else if (token->type == CSS_TOKEN_IDENT &&
+			   ident_in(token, thicknesses, 2, &index)) {
+			if (thickness) {
+				goto invalid;
+			}
+			thickness = true;
+			parserutils_vector_iterate(vector, ctx);
+		} else if (token->type == CSS_TOKEN_DIMENSION ||
+			   token->type == CSS_TOKEN_PERCENTAGE ||
+			   token->type == CSS_TOKEN_NUMBER) {
+			css_fixed length;
+			uint32_t unit;
+
+			if (thickness ||
+			    css__parse_unit_specifier(
+				    c, vector, ctx, UNIT_PX, &length, &unit) !=
+				    CSS_OK ||
+			    (unit != UNIT_PCT && (unit & UNIT_LENGTH) == 0)) {
+				goto invalid;
+			}
+			thickness = true;
+		} else {
+			uint16_t colour_type;
+			uint32_t colour_value;
+
+			if (colour ||
+			    css__parse_colour_specifier(c,
+							vector,
+							ctx,
+							&colour_type,
+							&colour_value) !=
+				    CSS_OK) {
+				goto invalid;
+			}
+			colour = true;
+		}
+		any = true;
+		consumeWhitespace(vector, ctx);
+	}
+	if (!any) {
+		goto invalid;
+	}
+
+	error = css__stylesheet_style_appendOPV(
+		result, CSS_PROP_TEXT_DECORATION, 0, value);
+	if (error != CSS_OK) {
+		*ctx = orig_ctx;
+	}
 	return error;
+
+invalid:
+	*ctx = orig_ctx;
+	return CSS_INVALID;
 }

@@ -889,7 +889,7 @@ static inline uint8_t get_column_span(const css_computed_style *style)
 #define COLUMN_WIDTH_SHIFT 18
 #define COLUMN_WIDTH_MASK 0x1fc0000
 static inline uint8_t get_column_width(const css_computed_style *style,
-				       css_fixed *length,
+				       css_fixed_or_calc *length,
 				       css_unit *unit)
 {
 	uint8_t type;
@@ -1232,7 +1232,7 @@ get_font_family(const css_computed_style *style, lwc_string ***string_arr)
 #define FONT_SIZE_SHIFT 23
 #define FONT_SIZE_MASK 0xff800000
 static inline uint8_t get_font_size(const css_computed_style *style,
-				    css_fixed *length,
+				    css_fixed_or_calc *length,
 				    css_unit *unit)
 {
 	uint8_t type;
@@ -1656,7 +1656,7 @@ static inline uint8_t get_left(const css_computed_style *style,
 #define LETTER_SPACING_SHIFT 18
 #define LETTER_SPACING_MASK 0x1fc0000
 static inline uint8_t get_letter_spacing(const css_computed_style *style,
-					 css_fixed *length,
+					 css_fixed_or_calc *length,
 					 css_unit *unit)
 {
 	uint8_t type;
@@ -1681,7 +1681,7 @@ static inline uint8_t get_letter_spacing(const css_computed_style *style,
 #define LINE_HEIGHT_SHIFT 25
 #define LINE_HEIGHT_MASK 0xfe000000
 static inline uint8_t get_line_height(const css_computed_style *style,
-				      css_fixed *length,
+				      css_fixed_or_calc *length,
 				      css_unit *unit)
 {
 	uint32_t bits = style->i.bits[LINE_HEIGHT_INDEX];
@@ -2732,7 +2732,7 @@ static inline uint8_t get_width(const css_computed_style *style,
 #define WORD_SPACING_SHIFT 0
 #define WORD_SPACING_MASK 0x7f
 static inline uint8_t get_word_spacing(const css_computed_style *style,
-				       css_fixed *length,
+				       css_fixed_or_calc *length,
 				       css_unit *unit)
 {
 	uint8_t type;

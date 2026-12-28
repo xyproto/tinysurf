@@ -5,6 +5,7 @@
  * Copyright 2009 John-Mark Bell <jmb@netsurf-browser.org>
  */
 
+#include <math.h>
 #include <assert.h>
 #include <string.h>
 #include <strings.h>
@@ -790,6 +791,124 @@ parse_hsl(const parserutils_vector *vector, int32_t *ctx, uint32_t *result)
 	return true;
 }
 
+static bool parse_ok_component(const parserutils_vector *vector,
+			       int32_t *ctx,
+			       bool is_hue,
+			       double pct_scale,
+			       double *value)
+{
+	const css_token *token;
+	const char *data;
+	size_t len, consumed = 0;
+	uint32_t unit = UNIT_DEG;
+
+	consumeWhitespace(vector, ctx);
+	token = parserutils_vector_iterate(vector, ctx);
+	if (token == NULL || token->idata == NULL) {
+		return false;
+	}
+	data = lwc_string_data(token->idata);
+	len = lwc_string_length(token->idata);
+
+	if (token->type == CSS_TOKEN_IDENT) {
+		*value = 0;
+		return len == 4 && strncasecmp(data, "none", 4) == 0;
+	}
+	if (token->type != CSS_TOKEN_NUMBER &&
+	    !(token->type == CSS_TOKEN_PERCENTAGE && !is_hue) &&
+	    !(token->type == CSS_TOKEN_DIMENSION && is_hue)) {
+		return false;
+	}
+
+	*value = FIXTOFLT(
+		css__number_from_lwc_string(token->idata, false, &consumed));
+	if (token->type == CSS_TOKEN_PERCENTAGE) {
+		*value *= pct_scale / 100;
+	} else if (token->type == CSS_TOKEN_DIMENSION) {
+		if (css__parse_unit_keyword(
+			    data + consumed, len - consumed, &unit) != CSS_OK) {
+			return false;
+		}
+		consumed = len;
+		switch (unit) {
+		case UNIT_DEG:
+			break;
+		case UNIT_RAD:
+			*value *= 180 / M_PI;
+			break;
+		case UNIT_GRAD:
+			*value *= 0.9;
+			break;
+		case UNIT_TURN:
+			*value *= 360;
+			break;
+		default:
+			return false;
+		}
+	}
+	return consumed == len;
+}
+
+static uint32_t linear_to_srgb8(double v)
+{
+	v = v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055;
+	return (uint32_t)(fmin(fmax(v, 0), 1) * 255 + 0.5);
+}
+
+static bool parse_ok_colour(const parserutils_vector *vector,
+			    int32_t *ctx,
+			    bool polar,
+			    uint32_t *result)
+{
+	const css_token *token;
+	double lightness, a, b, alpha = 1, l, m, s;
+
+	if (!parse_ok_component(vector, ctx, false, 1, &lightness) ||
+	    !parse_ok_component(vector, ctx, false, 0.4, &a) ||
+	    !parse_ok_component(vector, ctx, polar, 0.4, &b)) {
+		return false;
+	}
+	consumeWhitespace(vector, ctx);
+	token = parserutils_vector_iterate(vector, ctx);
+	if (tokenIsChar(token, '/')) {
+		if (!parse_ok_component(vector, ctx, false, 1, &alpha)) {
+			return false;
+		}
+		consumeWhitespace(vector, ctx);
+		token = parserutils_vector_iterate(vector, ctx);
+	}
+	if (!tokenIsChar(token, ')')) {
+		return false;
+	}
+
+	lightness = fmin(fmax(lightness, 0), 1);
+	alpha = fmin(fmax(alpha, 0), 1);
+	if (polar) {
+		double chroma = fmax(a, 0), hue = b * M_PI / 180;
+
+		a = chroma * cos(hue);
+		b = chroma * sin(hue);
+	}
+
+	l = lightness + 0.3963377774 * a + 0.2158037573 * b;
+	m = lightness - 0.1055613458 * a - 0.0638541728 * b;
+	s = lightness - 0.0894841775 * a - 1.2914855480 * b;
+	l = l * l * l;
+	m = m * m * m;
+	s = s * s * s;
+
+	*result = ((uint32_t)(alpha * 255 + 0.5) << 24) |
+		  (linear_to_srgb8(4.0767416621 * l - 3.3077115913 * m +
+				   0.2309699292 * s)
+		   << 16) |
+		  (linear_to_srgb8(-1.2684380046 * l + 2.6097574011 * m -
+				   0.3413193965 * s)
+		   << 8) |
+		  linear_to_srgb8(-0.0041960863 * l - 0.7034186147 * m +
+				  1.7076147010 * s);
+	return true;
+}
+
 /**
  * Parse a HWB colour specifier (hue, whiteness, blackness)
  *
@@ -1093,6 +1212,21 @@ css_error css__parse_colour_specifier(css_language *c,
 				    lwc_error_ok &&
 			    match)) {
 			if (!parse_hwb(vector, ctx, result)) {
+				goto invalid;
+			}
+		} else if (lwc_string_length(token->idata) == 5 &&
+			   (strncasecmp(lwc_string_data(token->idata),
+					"oklch",
+					5) == 0 ||
+			    strncasecmp(lwc_string_data(token->idata),
+					"oklab",
+					5) == 0)) {
+			const char *name = lwc_string_data(token->idata);
+
+			if (!parse_ok_colour(vector,
+					     ctx,
+					     name[3] == 'c' || name[3] == 'C',
+					     result)) {
 				goto invalid;
 			}
 		} else {
@@ -1512,6 +1646,12 @@ css_error css__parse_unit_specifier(css_language *c,
  */
 css_error css__parse_unit_keyword(const char *ptr, size_t len, uint32_t *unit)
 {
+	if (len > 2 && (ptr[1] == 'v' || ptr[1] == 'V') &&
+	    strchr("dlsDLS", ptr[0]) != NULL) {
+		ptr++;
+		len--;
+	}
+
 	if (len == 4) {
 		if (strncasecmp(ptr, "grad", 4) == 0)
 			*unit = UNIT_GRAD;
