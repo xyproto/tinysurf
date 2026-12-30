@@ -115,13 +115,13 @@ static void html_script_run_external(html_content *c, unsigned int i)
 		content_get_type(s->data.handle));
 	if (script_handler != NULL && c->jsthread != NULL) {
 		data = content_get_source_data(s->data.handle, &size);
-		html_script_run(c,
-				node,
-				script_handler,
-				data,
-				size,
-				nsurl_access(hlcache_handle_get_url(
-					s->data.handle)));
+		html_script_run(
+			c,
+			node,
+			script_handler,
+			data,
+			size,
+			nsurl_access(hlcache_handle_get_url(s->data.handle)));
 	}
 	html_script_fire_event(c, node, script_handler != NULL);
 }
@@ -143,7 +143,8 @@ static bool html_script_next_async(html_content *c, unsigned int *index)
 		if (s->type != HTML_SCRIPT_ASYNC || s->already_started) {
 			continue;
 		}
-		if (html_script_ready(s) && (s->force_async || !order_blocked)) {
+		if (html_script_ready(s) &&
+		    (s->force_async || !order_blocked)) {
 			*index = i;
 			return true;
 		}

@@ -1490,8 +1490,7 @@ static void layout_minmax_block(struct box *block,
 static bool layout_is_flow_root(const struct box *box)
 {
 	return box->type == BOX_BLOCK && box->style != NULL &&
-	       css_computed_display_static(box->style) ==
-		       CSS_DISPLAY_FLOW_ROOT;
+	       css_computed_display_static(box->style) == CSS_DISPLAY_FLOW_ROOT;
 }
 
 
@@ -3232,8 +3231,7 @@ line_height(const css_unit_ctx *unit_len_ctx, const css_computed_style *style)
 	}
 
 	if (lhtype == CSS_LINE_HEIGHT_NUMBER || lhunit == CSS_UNIT_PCT) {
-		if (css_unit_len2css_px(
-			    style, unit_len_ctx, F_1, CSS_UNIT_EM) <
+		if (css_unit_len2css_px(style, unit_len_ctx, F_1, CSS_UNIT_EM) <
 		    unit_len_ctx->font_size_minimum) {
 			lhvalue = FMUL(lhvalue,
 				       unit_len_ctx->font_size_minimum);

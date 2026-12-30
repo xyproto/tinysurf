@@ -1506,8 +1506,7 @@ dom_exception dom_document_dup_node(dom_document *doc,
 				return err;
 			}
 
-			err = dom_node_append_child(
-				ret, r, (void *)&appended);
+			err = dom_node_append_child(ret, r, (void *)&appended);
 			if (err != DOM_NO_ERR) {
 				dom_node_unref(ret);
 				dom_node_unref(r);

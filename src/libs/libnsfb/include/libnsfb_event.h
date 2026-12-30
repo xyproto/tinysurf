@@ -177,6 +177,8 @@ enum nsfb_key_code_e {
 	NSFB_KEY_MOUSE_4 = 404,
 	NSFB_KEY_MOUSE_5 = 405,
 
+
+	NSFB_KEY_UNICODE = 0x1000000,
 };
 
 enum nsfb_control_e {

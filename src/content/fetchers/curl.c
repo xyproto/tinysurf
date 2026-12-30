@@ -2206,8 +2206,7 @@ void *fetch_curl_connection(const nsurl *url)
 #if LIBCURL_VERSION_NUM >= 0x072f00
 static bool fetch_curl_has_http2(void)
 {
-	const curl_version_info_data *info = curl_version_info(
-		CURLVERSION_NOW);
+	const curl_version_info_data *info = curl_version_info(CURLVERSION_NOW);
 
 	return info != NULL && (info->features & CURL_VERSION_HTTP2) != 0;
 }

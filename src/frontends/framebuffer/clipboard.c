@@ -20,24 +20,16 @@
  * nsfb internal clipboard handling
  */
 
-#include <assert.h>
+#include <SDL3/SDL.h>
 #include <stdint.h>
 #include <string.h>
 #include <stdlib.h>
 
-#include "utils/log.h"
 #include "tinysurf/browser_window.h"
 #include "tinysurf/clipboard.h"
 
 #include "framebuffer/gui.h"
 #include "framebuffer/clipboard.h"
-
-
-static struct gui_clipboard {
-	char *buffer;
-	size_t buffer_len;
-	size_t length;
-} gui_clipboard;
 
 
 /**
@@ -48,26 +40,17 @@ static struct gui_clipboard {
  */
 static void gui_get_clipboard(char **buffer, size_t *length)
 {
+	char *text = SDL_GetClipboardText();
+
 	*buffer = NULL;
 	*length = 0;
 
-	if (gui_clipboard.length > 0) {
-		assert(gui_clipboard.buffer != NULL);
-		NSLOG(tinysurf,
-		      INFO,
-		      "Pasting %zd bytes: \"%s\"\n",
-		      gui_clipboard.length,
-		      gui_clipboard.buffer);
-
-		*buffer = malloc(gui_clipboard.length);
-
-		if (*buffer != NULL) {
-			memcpy(*buffer,
-			       gui_clipboard.buffer,
-			       gui_clipboard.length);
-			*length = gui_clipboard.length;
-		}
+	if (text != NULL && *text != '\0') {
+		*buffer = strdup(text);
+		if (*buffer != NULL)
+			*length = strlen(text);
 	}
+	SDL_free(text);
 }
 
 
@@ -84,23 +67,11 @@ static void gui_set_clipboard(const char *buffer,
 			      nsclipboard_styles styles[],
 			      int n_styles)
 {
-	if (gui_clipboard.buffer_len < length + 1) {
-		/* Make buffer big enough */
-		char *new_buff;
+	char *text = strndup(buffer, length);
 
-		new_buff = realloc(gui_clipboard.buffer, length + 1);
-		if (new_buff == NULL)
-			return;
-
-		gui_clipboard.buffer = new_buff;
-		gui_clipboard.buffer_len = length + 1;
-	}
-
-	gui_clipboard.length = 0;
-
-	memcpy(gui_clipboard.buffer, buffer, length);
-	gui_clipboard.length = length;
-	gui_clipboard.buffer[gui_clipboard.length] = '\0';
+	if (text != NULL)
+		SDL_SetClipboardText(text);
+	free(text);
 }
 
 static struct gui_clipboard_table clipboard_table = {

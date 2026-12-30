@@ -32,6 +32,7 @@
 #include "utils/utils.h"
 #include "utils/nsoption.h"
 #include "utils/filepath.h"
+#include "utils/file.h"
 #include "utils/log.h"
 #include "utils/messages.h"
 #include "tinysurf/browser_window.h"
@@ -43,6 +44,7 @@
 #include "tinysurf/tinysurf.h"
 #include "tinysurf/cookie_db.h"
 #include "content/fetch.h"
+#include "desktop/searchweb.h"
 
 #include "framebuffer/gui.h"
 #include "framebuffer/fbtk.h"
@@ -466,6 +468,7 @@ static void framebuffer_pick_default_fename(void *ctx,
 {
 	if (type < fetype) {
 		fename = name;
+		fetype = type;
 	}
 }
 
@@ -555,6 +558,7 @@ static bool process_cmdline(int argc, char **argv)
 static nserror set_defaults(struct nsoption_s *defaults)
 {
 	int idx;
+	char cookies[PATH_MAX];
 	static const struct {
 		enum nsoption_e nsc;
 		colour c;
@@ -582,8 +586,13 @@ static nserror set_defaults(struct nsoption_s *defaults)
 	};
 
 	/* Set defaults for absent option strings */
-	nsoption_setnull_charp(cookie_file, strdup("~/.tinysurf/Cookies"));
-	nsoption_setnull_charp(cookie_jar, strdup("~/.tinysurf/Cookies"));
+	snprintf(cookies,
+		 sizeof(cookies),
+		 "%s/.config/tinysurf/Cookies",
+		 getenv("HOME") != NULL ? getenv("HOME") : "");
+	tinysurf_mkdir_all(cookies);
+	nsoption_setnull_charp(cookie_file, strdup(cookies));
+	nsoption_setnull_charp(cookie_jar, strdup(cookies));
 
 	if (nsoption_charp(cookie_file) == NULL ||
 	    nsoption_charp(cookie_jar) == NULL) {
@@ -845,12 +854,29 @@ fb_browser_window_move(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 }
 
 
+static void fb_update_back_forward(struct gui_window *gw)
+{
+	struct browser_window *bw = gw->bw;
+
+	fbtk_set_bitmap(gw->back,
+			(browser_window_back_available(bw)) ? &left_arrow
+							    : &left_arrow_g);
+	fbtk_set_bitmap(gw->forward,
+			(browser_window_forward_available(bw))
+				? &right_arrow
+				: &right_arrow_g);
+}
+
 static int
 fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
 	struct gui_window *gw = cbi->context;
 	static fbtk_modifier_type modifier = FBTK_MOD_CLEAR;
+	static bool alt;
 	int ucs4 = -1;
+
+	if (cbi->event == NULL)
+		return 0;
 
 	NSLOG(tinysurf, INFO, "got value %d", cbi->event->value.keycode);
 
@@ -878,9 +904,32 @@ fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 						false);
 			break;
 
+		case NSFB_KEY_F5:
+			browser_window_reload(gw->bw, true);
+			break;
+
+		case NSFB_KEY_LALT:
+			alt = true;
+			break;
+
+		case NSFB_KEY_l:
+		case NSFB_KEY_r:
+			if (cbi->event->value.keycode == NSFB_KEY_l) {
+				fbtk_set_text(gw->url, "");
+				fbtk_set_focus(gw->url);
+			} else
+				browser_window_reload(gw->bw, true);
+			break;
+
 		case NSFB_KEY_RIGHT:
-			if (modifier & FBTK_MOD_RCTRL ||
-			    modifier & FBTK_MOD_LCTRL) {
+			if (alt) {
+				if (browser_window_forward_available(gw->bw))
+					browser_window_history_forward(gw->bw,
+								       false);
+				fb_update_back_forward(gw);
+
+			} else if (modifier & FBTK_MOD_RCTRL ||
+				   modifier & FBTK_MOD_LCTRL) {
 				/* CTRL held */
 				if (browser_window_key_press(
 					    gw->bw, NS_KEY_LINE_END) == false)
@@ -905,8 +954,14 @@ fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 			break;
 
 		case NSFB_KEY_LEFT:
-			if (modifier & FBTK_MOD_RCTRL ||
-			    modifier & FBTK_MOD_LCTRL) {
+			if (alt) {
+				if (browser_window_back_available(gw->bw))
+					browser_window_history_back(gw->bw,
+								    false);
+				fb_update_back_forward(gw);
+
+			} else if (modifier & FBTK_MOD_RCTRL ||
+				   modifier & FBTK_MOD_LCTRL) {
 				/* CTRL held */
 				if (browser_window_key_press(
 					    gw->bw, NS_KEY_LINE_START) == false)
@@ -1034,6 +1089,10 @@ fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 			modifier &= ~FBTK_MOD_LCTRL;
 			break;
 
+		case NSFB_KEY_LALT:
+			alt = false;
+			break;
+
 		default:
 			break;
 		}
@@ -1044,19 +1103,6 @@ fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 	}
 
 	return 0;
-}
-
-static void fb_update_back_forward(struct gui_window *gw)
-{
-	struct browser_window *bw = gw->bw;
-
-	fbtk_set_bitmap(gw->back,
-			(browser_window_back_available(bw)) ? &left_arrow
-							    : &left_arrow_g);
-	fbtk_set_bitmap(gw->forward,
-			(browser_window_forward_available(bw))
-				? &right_arrow
-				: &right_arrow_g);
 }
 
 /* left icon click routine */
@@ -1163,13 +1209,14 @@ static int fb_url_enter(void *pw, char *text)
 	nsurl *url;
 	nserror error;
 
-	error = nsurl_create(text, &url);
+	error = search_web_omni(text, SEARCH_WEB_OMNI_NONE, &url);
 	if (error != NSERROR_OK) {
 		fb_warn_user("Errorcode:", messages_get_errorcode(error));
 	} else {
 		browser_window_navigate(
 			bw, url, NULL, BW_NAVIGATE_HISTORY, NULL, NULL, NULL);
 		nsurl_unref(url);
+		fbtk_set_focus(window_list->browser);
 	}
 
 	return 0;
@@ -2162,6 +2209,11 @@ gui_window_event(struct gui_window *gw, enum gui_window_event event)
 	return NSERROR_OK;
 }
 
+static void gui_window_set_title(struct gui_window *gw, const char *title)
+{
+	nsfb_set_parameters(fbtk_get_nsfb(gw->window), title);
+}
+
 static struct gui_window_table framebuffer_window_table = {
 	.create = gui_window_create,
 	.destroy = gui_window_destroy,
@@ -2171,6 +2223,7 @@ static struct gui_window_table framebuffer_window_table = {
 	.get_dimensions = gui_window_get_dimensions,
 	.event = gui_window_event,
 
+	.set_title = gui_window_set_title,
 	.set_url = gui_window_set_url,
 	.set_status = gui_window_set_status,
 	.set_pointer = gui_window_set_pointer,
@@ -2272,7 +2325,12 @@ int main(int argc, char **argv)
 
 	NSLOG(tinysurf, INFO, "calling browser_window_create");
 
-	ret = nsurl_create(feurl, &url);
+	char *path = realpath(feurl, NULL);
+	if (path != NULL)
+		ret = tinysurf_path_to_nsurl(path, &url);
+	else
+		ret = search_web_omni(feurl, SEARCH_WEB_OMNI_NONE, &url);
+	free(path);
 	if (ret == NSERROR_OK) {
 		ret = browser_window_create(
 			BW_CREATE_HISTORY, url, NULL, NULL, &bw);
@@ -2306,10 +2364,10 @@ void gui_resize(fbtk_widget_t *root, int width, int height)
 	nsfb_t *nsfb = fbtk_get_nsfb(root);
 
 	/* Enforce a minimum */
-	if (width < 300)
-		width = 300;
-	if (height < 200)
-		height = 200;
+	if (width < 160)
+		width = 160;
+	if (height < 100)
+		height = 100;
 
 	if (framebuffer_resize(nsfb, width, height, febpp) == false) {
 		return;

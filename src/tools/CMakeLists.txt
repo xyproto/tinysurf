@@ -50,3 +50,9 @@ target_link_libraries(split-messages PRIVATE ZLIB::ZLIB)
 
 add_executable(css_gen_parser
   ${SRC_ROOT}/libs/libcss/src/parse/properties/css_property_parser_gen.c)
+
+if(TINYSURF_BUILD_SDL)
+  find_package(PNG REQUIRED)
+  add_executable(convert_image convert_image.c)
+  target_link_libraries(convert_image PRIVATE PNG::PNG)
+endif()

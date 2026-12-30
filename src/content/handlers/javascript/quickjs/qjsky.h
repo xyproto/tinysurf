@@ -175,8 +175,8 @@ int qjsky_define_constant(JSContext *ctx,
 			  int value);
 
 void qjsky_window_post_task(JSContext *ctx,
-			   void *window_priv,
-			   JSValueConst func);
+			    void *window_priv,
+			    JSValueConst func);
 void qjsky_window_closedown(JSContext *ctx, void *window_priv);
 
 JSValue qjsky_string(JSContext *ctx, dom_string *str);

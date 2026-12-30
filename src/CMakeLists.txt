@@ -20,6 +20,7 @@ endif()
 execute_process(
   COMMAND ${CMAKE_COMMAND} -S ${CMAKE_CURRENT_SOURCE_DIR}/tools -B ${HOST_TOOLS_DIR}
     -G ${CMAKE_GENERATOR} -DCMAKE_BUILD_TYPE=Release ${host_compiler}
+    -DTINYSURF_BUILD_SDL=${TINYSURF_BUILD_SDL}
   RESULT_VARIABLE host_tools_result
   OUTPUT_VARIABLE host_tools_output
   ERROR_VARIABLE host_tools_output)
@@ -36,6 +37,7 @@ endif()
 file(GLOB_RECURSE host_tool_sources CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/CMakeLists.txt
   ${CMAKE_CURRENT_SOURCE_DIR}/tools/split-messages.c
+  ${CMAKE_CURRENT_SOURCE_DIR}/tools/convert_image.c
   ${CMAKE_CURRENT_SOURCE_DIR}/libs/nsgenbind/src/*
   ${CMAKE_CURRENT_SOURCE_DIR}/libs/libcss/src/parse/properties/css_property_parser_gen.c)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${host_tool_sources})
@@ -44,6 +46,7 @@ if(CMAKE_HOST_WIN32)
 endif()
 set(TINYSURF_NSGENBIND ${HOST_TOOLS_DIR}/nsgenbind${host_executable_suffix})
 set(TINYSURF_SPLIT_MESSAGES ${HOST_TOOLS_DIR}/split-messages${host_executable_suffix})
+set(TINYSURF_CONVERT_IMAGE ${HOST_TOOLS_DIR}/convert_image${host_executable_suffix})
 set(TINYSURF_CSS_GEN_PARSER ${HOST_TOOLS_DIR}/css_gen_parser${host_executable_suffix})
 
 add_subdirectory(libs)
@@ -417,9 +420,13 @@ function(tinysurf_gresource name sourcedir)
     DEPENDS ${GTK_RES_DIR}/${name}.gresource.xml ${dependencies}
     VERBATIM)
 endfunction()
+if(TINYSURF_BUILD_GTK OR TINYSURF_BUILD_HEADLESS)
 tinysurf_gresource(tinysurf ${GTK_RES_DIR})
-tinysurf_gresource(ui ${GTK_RES_DIR}/gtk4)
 tinysurf_gresource(messages ${MESSAGES_DIR} ${TINYSURF_MESSAGES})
+endif()
+
+if(TINYSURF_BUILD_GTK)
+tinysurf_gresource(ui ${GTK_RES_DIR}/gtk4)
 
 add_executable(tinysurf
   ${TINYSURF_CORE_SOURCES}
@@ -471,6 +478,101 @@ target_link_libraries(tinysurf PRIVATE
   PkgConfig::GTK)
 
 install(TARGETS tinysurf RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
+if(TINYSURF_BUILD_SDL)
+  set(SDL_IMAGES
+    left_arrow=framebuffer-icons-back right_arrow=framebuffer-icons-forward reload=framebuffer-icons-reload
+    stop_image=framebuffer-icons-stop history_image=framebuffer-icons-history
+    left_arrow_g=framebuffer-icons-back_g right_arrow_g=framebuffer-icons-forward_g reload_g=framebuffer-icons-reload_g
+    stop_image_g=framebuffer-icons-stop_g history_image_g=framebuffer-icons-history_g
+    scrolll=framebuffer-icons-scrolll scrollr=framebuffer-icons-scrollr
+    scrollu=framebuffer-icons-scrollu scrolld=framebuffer-icons-scrolld osk_image=framebuffer-icons-osk
+    pointer_image=framebuffer-pointers-default hand_image=framebuffer-pointers-point caret_image=framebuffer-pointers-caret
+    menu_image=framebuffer-pointers-menu progress_image=framebuffer-pointers-progress move_image=framebuffer-pointers-move)
+  foreach(n RANGE 8)
+    list(APPEND SDL_IMAGES throbber${n}=throbber-throbber${n})
+  endforeach()
+  set(SDL_IMAGE_SOURCES)
+  foreach(entry IN LISTS SDL_IMAGES)
+    string(REGEX MATCH "^(.*)=(.*)$" entry "${entry}")
+    set(image_source ${TINYSURF_GEN}/image-${CMAKE_MATCH_1}.c)
+    add_custom_command(
+      OUTPUT ${image_source}
+      COMMAND ${TINYSURF_CONVERT_IMAGE} ${PROJECT_SOURCE_DIR}/img/${CMAKE_MATCH_2}.png ${image_source} ${CMAKE_MATCH_1}
+      DEPENDS ${PROJECT_SOURCE_DIR}/img/${CMAKE_MATCH_2}.png ${TINYSURF_CONVERT_IMAGE}
+      VERBATIM)
+    list(APPEND SDL_IMAGE_SOURCES ${image_source})
+  endforeach()
+  set(TINYSURF_SDL_RES_PATH "${CMAKE_INSTALL_FULL_DATADIR}/tinysurf-sdl" CACHE STRING "Resource path of the SDL frontend")
+  set(TINYSURF_SDL_FONT_PATH "/usr/share/fonts/TTF:/usr/share/fonts/truetype/dejavu" CACHE STRING "Font path of the SDL frontend")
+  add_executable(tinysurf-sdl
+    ${TINYSURF_CORE_SOURCES}
+    ${TINYSURF_JAVASCRIPT_SOURCES}
+    ${SDL_IMAGE_SOURCES}
+    frontends/framebuffer/bitmap.c
+    frontends/framebuffer/clipboard.c
+    frontends/framebuffer/corewindow.c
+    frontends/framebuffer/fbtk/bitmap.c
+    frontends/framebuffer/fbtk/event.c
+    frontends/framebuffer/fbtk/fbtk.c
+    frontends/framebuffer/fbtk/fill.c
+    frontends/framebuffer/fbtk/osk.c
+    frontends/framebuffer/fbtk/scroll.c
+    frontends/framebuffer/fbtk/text.c
+    frontends/framebuffer/fbtk/user.c
+    frontends/framebuffer/fbtk/window.c
+    frontends/framebuffer/fetch.c
+    frontends/framebuffer/findfile.c
+    frontends/framebuffer/font_freetype.c
+    frontends/framebuffer/framebuffer.c
+    frontends/framebuffer/gui.c
+    frontends/framebuffer/local_history.c
+    frontends/framebuffer/schedule.c)
+  add_custom_target(tinysurf-messages DEPENDS ${TINYSURF_MESSAGES})
+  add_dependencies(tinysurf-sdl testament tinysurf-messages)
+  set_target_properties(tinysurf-sdl PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+  target_include_directories(tinysurf-sdl PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/frontends
+    ${CMAKE_CURRENT_SOURCE_DIR}/content/handlers
+    ${TINYSURF_GEN})
+  target_compile_definitions(tinysurf-sdl PRIVATE
+    ${TINYSURF_CORE_DEFINES}
+    nsframebuffer
+    small
+    FB_USE_FREETYPE
+    _XOPEN_SOURCE=700
+    _POSIX_C_SOURCE=200809L
+    _BSD_SOURCE
+    _DEFAULT_SOURCE
+    "TINYSURF_FB_RESPATH=\"${TINYSURF_SDL_RES_PATH}\""
+    "TINYSURF_FB_FONTPATH=\"${TINYSURF_SDL_FONT_PATH}\""
+    TINYSURF_FB_FONT_SANS_SERIF="DejaVuSans.ttf"
+    TINYSURF_FB_FONT_SANS_SERIF_BOLD="DejaVuSans-Bold.ttf"
+    TINYSURF_FB_FONT_SANS_SERIF_ITALIC="DejaVuSans-Oblique.ttf"
+    TINYSURF_FB_FONT_SANS_SERIF_ITALIC_BOLD="DejaVuSans-BoldOblique.ttf"
+    TINYSURF_FB_FONT_SERIF="DejaVuSerif.ttf"
+    TINYSURF_FB_FONT_SERIF_BOLD="DejaVuSerif-Bold.ttf"
+    TINYSURF_FB_FONT_MONOSPACE="DejaVuSansMono.ttf"
+    TINYSURF_FB_FONT_MONOSPACE_BOLD="DejaVuSansMono-Bold.ttf"
+    TINYSURF_FB_FONT_CURSIVE="DejaVuSans.ttf"
+    TINYSURF_FB_FONT_FANTASY="DejaVuSans.ttf")
+  target_compile_options(tinysurf-sdl PRIVATE ${TINYSURF_WARNING_FLAGS} -include ${TINYSURF_CONFIG_HEADER})
+  target_link_libraries(tinysurf-sdl PRIVATE
+    ${TINYSURF_CORE_LIBRARIES}
+    libnsfb
+    $<$<BOOL:${TINYSURF_USE_QUICKJS}>:qjs>
+    PkgConfig::FREETYPE)
+  install(TARGETS tinysurf-sdl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(FILES ${PROJECT_SOURCE_DIR}/img/favicon.png ${PROJECT_SOURCE_DIR}/img/tinysurf.png ${MESSAGES_DIR}/Messages
+    DESTINATION ${TINYSURF_SDL_RES_PATH})
+  foreach(res adblock.css credits.html default.css internal.css licence.html quirks.css)
+    get_filename_component(res_file ${GTK_RES_DIR}/${res} REALPATH)
+    install(FILES ${res_file} DESTINATION ${TINYSURF_SDL_RES_PATH} RENAME ${res})
+  endforeach()
+endif()
 
 if(TINYSURF_BUILD_HEADLESS)
   add_executable(tinysurf-headless

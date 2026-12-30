@@ -455,7 +455,7 @@ static nserror framebuffer_plot_text(const struct redraw_context *ctx,
 				nsfb_plot_glyph1(nsfb,
 						 &loc,
 						 bglyph->bitmap.buffer,
-						 bglyph->bitmap.pitch,
+						 bglyph->bitmap.pitch * 8,
 						 fstyle->foreground);
 			} else {
 				nsfb_plot_glyph8(nsfb,

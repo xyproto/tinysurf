@@ -512,3 +512,26 @@ nslib(libutf8proc
   libutf8proc/src/utf8proc.c
   DEFINES ${GNU_DEFINES})
 target_compile_definitions(libutf8proc PUBLIC UTF8PROC_STATIC)
+
+if(TINYSURF_BUILD_SDL)
+  add_library(libnsfb OBJECT
+    libnsfb/src/cursor.c
+    libnsfb/src/dump.c
+    libnsfb/src/libnsfb.c
+    libnsfb/src/palette.c
+    libnsfb/src/plot/16bpp.c
+    libnsfb/src/plot/32bpp-xbgr8888.c
+    libnsfb/src/plot/32bpp-xrgb8888.c
+    libnsfb/src/plot/8bpp.c
+    libnsfb/src/plot/api.c
+    libnsfb/src/plot/generic.c
+    libnsfb/src/plot/util.c
+    libnsfb/src/surface/ram.c
+    libnsfb/src/surface/sdl.c
+    libnsfb/src/surface/surface.c)
+  target_include_directories(libnsfb
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/libnsfb/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/libnsfb/src)
+  target_compile_definitions(libnsfb PRIVATE ${GNU_DEFINES})
+  target_link_libraries(libnsfb PUBLIC PkgConfig::SDL3)
+endif()
