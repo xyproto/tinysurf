@@ -31,8 +31,12 @@ struct browser_window;
  *
  * \return NSERROR_OK on success else appropriate error code on faliure.
  */
-nserror
-fb_local_history_present(fbtk_widget_t *parent, struct browser_window *bw);
+nserror fb_local_history_present(fbtk_widget_t *parent,
+				 int y,
+				 struct browser_window *bw);
+
+bool fb_local_history_visible(void);
+bool fb_local_history_keypress(int keycode);
 
 /**
  * hide the local history window from being visible.

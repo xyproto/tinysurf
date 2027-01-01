@@ -19,11 +19,14 @@
 #include <stdint.h>
 #include <limits.h>
 #include <getopt.h>
+#include <stddef.h>
 #include <assert.h>
 #include <string.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <nsutils/time.h>
+
+#include <SDL3/SDL.h>
 
 #include <libnsfb.h>
 #include <libnsfb_plot.h>
@@ -35,6 +38,7 @@
 #include "utils/file.h"
 #include "utils/log.h"
 #include "utils/messages.h"
+#include "utils/utf8.h"
 #include "tinysurf/browser_window.h"
 #include "tinysurf/keypress.h"
 #include "desktop/browser_history.h"
@@ -43,7 +47,11 @@
 #include "tinysurf/misc.h"
 #include "tinysurf/tinysurf.h"
 #include "tinysurf/cookie_db.h"
+#include "tinysurf/clipboard.h"
+#include "tinysurf/search.h"
 #include "content/fetch.h"
+#include "desktop/gui_internal.h"
+#include "desktop/search.h"
 #include "desktop/searchweb.h"
 
 #include "framebuffer/gui.h"
@@ -58,17 +66,17 @@
 #include "framebuffer/bitmap.h"
 #include "framebuffer/local_history.h"
 #include "framebuffer/corewindow.h"
+#include "framebuffer/menu.h"
 
 
-#define NSFB_TOOLBAR_DEFAULT_LAYOUT "blfsrutc"
+#define DEFAULT_TOOLBAR_LAYOUT "bfrlum"
 
 fbtk_widget_t *fbtk;
 
 static bool fb_complete = false;
 
-struct gui_window *input_window = NULL;
-struct gui_window *search_current_window;
 struct gui_window *window_list = NULL;
+static struct gui_window *current_window;
 
 /* private data for browser user widget */
 struct browser_widget_s {
@@ -145,6 +153,44 @@ fb_queue_redraw(struct fbtk_widget_s *widget, int x0, int y0, int x1, int y1)
 	}
 }
 
+void fb_refresh_window(struct gui_window *gw)
+{
+	if (gw == NULL)
+		gw = current_window;
+	if (gw == NULL)
+		return;
+	fb_queue_redraw(gw->browser,
+			0,
+			0,
+			fbtk_get_width(gw->browser),
+			fbtk_get_height(gw->browser));
+	fbtk_request_redraw(gw->window);
+}
+
+static void hide_status(struct gui_window *gw)
+{
+	nsfb_bbox_t status, page;
+
+	if (!fbtk_is_mapped(gw->status))
+		return;
+
+	fbtk_get_bbox(gw->status, &status);
+	fbtk_get_bbox(gw->browser, &page);
+	fbtk_unmap(gw->status);
+	fb_queue_redraw(gw->browser,
+			status.x0 - page.x0,
+			status.y0 - page.y0,
+			status.x1 - page.x0,
+			status.y1 - page.y0);
+}
+
+static void prepare_pan(struct gui_window *gw)
+{
+	hide_status(gw);
+	if (gw == current_window)
+		fb_menu_hide();
+}
+
 /* queue a window scroll */
 static void widget_scroll_y(struct gui_window *gw, int y, bool abs)
 {
@@ -174,6 +220,8 @@ static void widget_scroll_y(struct gui_window *gw, int y, bool abs)
 
 	if (bwidget->pany == 0)
 		return;
+
+	prepare_pan(gw);
 
 	bwidget->pan_required = true;
 
@@ -211,6 +259,8 @@ static void widget_scroll_x(struct gui_window *gw, int x, bool abs)
 	if (bwidget->panx == 0)
 		return;
 
+	prepare_pan(gw);
+
 	bwidget->pan_required = true;
 
 	fbtk_request_redraw(gw->browser);
@@ -233,6 +283,15 @@ static void fb_pan(fbtk_widget_t *widget,
 
 	height = fbtk_get_height(widget);
 	width = fbtk_get_width(widget);
+
+	if (bwidget->redraw_required) {
+		bbox_t *box = &bwidget->redraw_box;
+
+		box->x0 = min(box->x0, box->x0 - bwidget->panx);
+		box->y0 = min(box->y0, box->y0 - bwidget->pany);
+		box->x1 = max(box->x1, box->x1 - bwidget->panx);
+		box->y1 = max(box->y1, box->y1 - bwidget->pany);
+	}
 
 	NSLOG(tinysurf,
 	      DEEPDEBUG,
@@ -461,6 +520,7 @@ static int febpp;
 static int fewidth;
 static int feheight;
 static const char *feurl;
+static const char *homeurl;
 
 static void framebuffer_pick_default_fename(void *ctx,
 					    const char *name,
@@ -500,6 +560,7 @@ static bool process_cmdline(int argc, char **argv)
 	} else {
 		feurl = TINYSURF_HOMEPAGE;
 	}
+	homeurl = feurl;
 
 	while ((opt = getopt_long(
 			argc, argv, "f:b:w:h:", long_options, &option_index)) !=
@@ -569,9 +630,9 @@ static nserror set_defaults(struct nsoption_s *defaults)
 		{NSOPTION_sys_colour_ButtonBorder, 0x00aaaaaa},
 		{NSOPTION_sys_colour_ButtonFace, 0x00dddddd},
 		{NSOPTION_sys_colour_ButtonText, 0x00000000},
-		{NSOPTION_sys_colour_Canvas, 0x00aaaaaa},
+		{NSOPTION_sys_colour_Canvas, 0x00ffffff},
 		{NSOPTION_sys_colour_CanvasText, 0x00000000},
-		{NSOPTION_sys_colour_Field, 0x00f1f1f1},
+		{NSOPTION_sys_colour_Field, 0x00ffffff},
 		{NSOPTION_sys_colour_FieldText, 0x00000000},
 		{NSOPTION_sys_colour_GrayText, 0x00777777},
 		{NSOPTION_sys_colour_Highlight, 0x00ee0000},
@@ -656,161 +717,525 @@ static void gui_quit(void)
 	framebuffer_finalise();
 }
 
-/* called back when click in browser window */
+static void layout_window(struct gui_window *gw);
+static void switch_to(struct gui_window *gw);
+
+static void update_toolbar(struct gui_window *gw)
+{
+	static struct fbtk_bitmap *const icons[PAGE_STATE__COUNT] = {
+		[PAGE_STATE_UNKNOWN] = &icon_internal,
+		[PAGE_STATE_INTERNAL] = &icon_internal,
+		[PAGE_STATE_LOCAL] = &icon_local,
+		[PAGE_STATE_INSECURE] = &icon_insecure,
+		[PAGE_STATE_SECURE_OVERRIDE] = &icon_warning,
+		[PAGE_STATE_SECURE_ISSUES] = &icon_warning,
+		[PAGE_STATE_SECURE] = &icon_secure,
+	};
+	bool stop = browser_window_stop_available(gw->bw);
+
+	fbtk_set_button(gw->back,
+			&icon_back,
+			browser_window_back_available(gw->bw));
+	fbtk_set_button(gw->forward,
+			&icon_forward,
+			browser_window_forward_available(gw->bw));
+	fbtk_set_button(gw->reload,
+			stop ? &icon_close : &icon_reload,
+			stop || browser_window_reload_available(gw->bw));
+	fbtk_set_entry_icon(gw->url,
+			    icons[browser_window_get_page_info_state(gw->bw)]);
+}
+
+static void show_title(struct gui_window *gw)
+{
+	char title[256];
+	size_t len;
+
+	if (gw->title == NULL || gw->title[0] == '\0') {
+		nsfb_set_parameters(fbtk_get_nsfb(fbtk), "TinySurf");
+		return;
+	}
+	len = strlen(gw->title);
+	while (len > 200)
+		len = utf8_prev(gw->title, len);
+	snprintf(title, sizeof(title), "%.*s - TinySurf", (int)len, gw->title);
+	nsfb_set_parameters(fbtk_get_nsfb(fbtk), title);
+}
+
+static void navigate(struct gui_window *gw, const char *text)
+{
+	nsurl *url;
+	nserror error = search_web_omni(text, SEARCH_WEB_OMNI_NONE, &url);
+
+	if (error != NSERROR_OK) {
+		fb_warn_user("Errorcode:", messages_get_errorcode(error));
+		return;
+	}
+	fbtk_set_focus(gw->browser);
+	browser_window_navigate(
+		gw->bw, url, NULL, BW_NAVIGATE_HISTORY, NULL, NULL, NULL);
+	nsurl_unref(url);
+}
+
+static void go_back(struct gui_window *gw)
+{
+	if (browser_window_back_available(gw->bw))
+		browser_window_history_back(gw->bw, false);
+	update_toolbar(gw);
+}
+
+static void go_forward(struct gui_window *gw)
+{
+	if (browser_window_forward_available(gw->bw))
+		browser_window_history_forward(gw->bw, false);
+	update_toolbar(gw);
+}
+
+static void go_home(struct gui_window *gw)
+{
+	navigate(gw, homeurl);
+}
+
+static void reload(struct gui_window *gw)
+{
+	browser_window_reload(gw->bw, true);
+	update_toolbar(gw);
+}
+
+static void stop(struct gui_window *gw)
+{
+	browser_window_stop(gw->bw);
+	update_toolbar(gw);
+}
+
+static void reload_or_stop(struct gui_window *gw)
+{
+	if (browser_window_stop_available(gw->bw))
+		stop(gw);
+	else
+		reload(gw);
+}
+
+static void toggle_history(struct gui_window *gw)
+{
+	if (fb_local_history_visible())
+		fb_local_history_hide();
+	else
+		fb_local_history_present(fbtk,
+					 fbtk_get_absy(gw->browser),
+					 gw->bw);
+}
+
+static void focus_url(struct gui_window *gw)
+{
+	if (gw->url != NULL) {
+		fbtk_set_focus(gw->url);
+		fbtk_select_all(gw->url);
+	}
+}
+
+static void open_tab(struct gui_window *gw, nsurl *url, int flags)
+{
+	browser_window_create(BW_CREATE_HISTORY | BW_CREATE_TAB | flags,
+			      url,
+			      NULL,
+			      gw->bw,
+			      NULL);
+}
+
+static void new_tab(struct gui_window *gw)
+{
+	open_tab(gw, NULL, BW_CREATE_FOREGROUND | BW_CREATE_FOCUS_LOCATION);
+}
+
+static void close_tab(struct gui_window *gw)
+{
+	if (window_list->next == NULL)
+		fb_complete = true;
+	else
+		browser_window_destroy(gw->bw);
+}
+
+static void step_tab(struct gui_window *gw, int direction)
+{
+	struct gui_window *last;
+
+	if (direction > 0) {
+		switch_to(gw->next != NULL ? gw->next : window_list);
+		return;
+	}
+	for (last = window_list; last->next != NULL; last = last->next)
+		;
+	switch_to(gw->prev != NULL ? gw->prev : last);
+}
+
+static void quit(struct gui_window *gw)
+{
+	fb_complete = true;
+}
+
+static void zoom_in(struct gui_window *gw)
+{
+	browser_window_set_scale(gw->bw, 0.1, false);
+}
+
+static void zoom_out(struct gui_window *gw)
+{
+	browser_window_set_scale(gw->bw, -0.1, false);
+}
+
+static void zoom_normal(struct gui_window *gw)
+{
+	browser_window_set_scale(gw->bw, 1.0, true);
+}
+
+static void toggle_fullscreen(struct gui_window *gw)
+{
+	SDL_Window *window = SDL_GetKeyboardFocus();
+
+	if (window != NULL)
+		SDL_SetWindowFullscreen(window,
+					(SDL_GetWindowFlags(window) &
+					 SDL_WINDOW_FULLSCREEN) == 0);
+}
+
+static void find(struct gui_window *gw, search_flags_t direction)
+{
+	fbtk_set_entry_colour(gw->find_text, fbtk_theme.fg);
+	browser_window_search(
+		gw->bw, gw, direction, fbtk_get_text(gw->find_text));
+}
+
+static void find_status(bool found, void *p)
+{
+	struct gui_window *gw = p;
+
+	fbtk_set_entry_colour(gw->find_text,
+			      found ? fbtk_theme.fg : 0xFF4DB3FF);
+}
+
+static void find_forward_state(bool active, void *p)
+{
+	fbtk_set_button(((struct gui_window *)p)->find_next,
+			&icon_down,
+			active);
+}
+
+static void find_back_state(bool active, void *p)
+{
+	fbtk_set_button(((struct gui_window *)p)->find_prev, &icon_up, active);
+}
+
+static void show_find(struct gui_window *gw)
+{
+	gw->finding = true;
+	layout_window(gw);
+	fb_refresh_window(gw);
+	fbtk_set_focus(gw->find_text);
+	fbtk_select_all(gw->find_text);
+}
+
+static void hide_find(struct gui_window *gw)
+{
+	browser_window_search_clear(gw->bw);
+	gw->finding = false;
+	fbtk_set_focus(gw->browser);
+	layout_window(gw);
+	fb_refresh_window(gw);
+}
+
+static int find_entered(void *pw, char *text)
+{
+	find(pw,
+	     fbtk_modifiers() & FBTK_MOD_SHIFT ? SEARCH_FLAG_BACKWARDS
+					       : SEARCH_FLAG_FORWARDS);
+	return 0;
+}
+
+static int find_changed(void *pw, char *text)
+{
+	struct gui_window *gw = pw;
+
+	if (text[0] != '\0')
+		find(gw, SEARCH_FLAG_FORWARDS);
+	else
+		browser_window_search_clear(gw->bw);
+	return 0;
+}
+
+static nsurl *menu_link;
+
+static void open_link(struct gui_window *gw)
+{
+	open_tab(gw,
+		 menu_link,
+		 nsoption_bool(foreground_new) ? BW_CREATE_FOREGROUND : 0);
+}
+
+static void copy_link(struct gui_window *gw)
+{
+	guit->clipboard->set(
+		nsurl_access(menu_link), nsurl_length(menu_link), NULL, 0);
+}
+
+static void cut_text(struct gui_window *gw)
+{
+	browser_window_key_press(gw->bw, NS_KEY_CUT_SELECTION);
+}
+
+static void copy_text(struct gui_window *gw)
+{
+	browser_window_key_press(gw->bw, NS_KEY_COPY_SELECTION);
+}
+
+static void paste_text(struct gui_window *gw)
+{
+	browser_window_key_press(gw->bw, NS_KEY_PASTE);
+}
+
+static void select_all(struct gui_window *gw)
+{
+	browser_window_key_press(gw->bw, NS_KEY_SELECT_ALL);
+}
+
+static void
+show_context_menu(struct gui_window *gw, int wx, int wy, int x, int y)
+{
+	struct browser_window_features features = {0};
+	browser_editor_flags editor = browser_window_get_editor_flags(gw->bw);
+
+	browser_window_get_features(gw->bw, x, y, &features);
+	if (menu_link != NULL)
+		nsurl_unref(menu_link);
+	menu_link = features.link != NULL ? nsurl_ref(features.link) : NULL;
+
+	fb_menu_begin();
+	if (menu_link != NULL) {
+		fb_menu_add("gtkOpentab", NULL, open_link, true);
+		fb_menu_add("gtkCopylink", NULL, copy_link, true);
+		fb_menu_separator();
+	}
+	if (editor & BW_EDITOR_CAN_CUT)
+		fb_menu_add("gtkCut", "Ctrl+X", cut_text, true);
+	if (editor & BW_EDITOR_CAN_COPY)
+		fb_menu_add("gtkCopy", "Ctrl+C", copy_text, true);
+	if (editor & BW_EDITOR_CAN_PASTE)
+		fb_menu_add("gtkPaste", "Ctrl+V", paste_text, true);
+	fb_menu_separator();
+	fb_menu_add("gtkBack",
+		    "Alt+Left",
+		    go_back,
+		    browser_window_back_available(gw->bw));
+	fb_menu_add("gtkForward",
+		    "Alt+Right",
+		    go_forward,
+		    browser_window_forward_available(gw->bw));
+	if (browser_window_stop_available(gw->bw))
+		fb_menu_add("gtkStop", "Esc", stop, true);
+	else
+		fb_menu_add("gtkReload", "F5", reload, true);
+	fb_menu_separator();
+	fb_menu_add("gtkSelectAll", "Ctrl+A", select_all, true);
+	fb_menu_show(gw, wx, wy + fbtk_get_absy(gw->browser));
+}
+
+static int escape(struct gui_window *gw)
+{
+	if (gw->finding) {
+		hide_find(gw);
+	} else if (gw->url != NULL && fbtk_has_focus(gw->url)) {
+		fbtk_set_text(gw->url,
+			      nsurl_access(browser_window_access_url(gw->bw)));
+		fbtk_set_focus(gw->browser);
+	} else if (browser_window_stop_available(gw->bw)) {
+		stop(gw);
+	} else {
+		return 0;
+	}
+	return 1;
+}
+
+static int global_key(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	static const struct {
+		int mods;
+		int key;
+		fb_menu_action action;
+	} shortcuts[] = {
+		{0, NSFB_KEY_F5, reload},
+		{0, NSFB_KEY_F6, focus_url},
+		{0, NSFB_KEY_F11, toggle_fullscreen},
+		{FBTK_MOD_ALT, NSFB_KEY_LEFT, go_back},
+		{FBTK_MOD_ALT, NSFB_KEY_RIGHT, go_forward},
+		{FBTK_MOD_ALT, NSFB_KEY_HOME, go_home},
+		{FBTK_MOD_ALT, NSFB_KEY_DOWN, go_home},
+		{FBTK_MOD_ALT, NSFB_KEY_d, focus_url},
+		{FBTK_MOD_CTRL, NSFB_KEY_l, focus_url},
+		{FBTK_MOD_CTRL, NSFB_KEY_r, reload},
+		{FBTK_MOD_CTRL, NSFB_KEY_t, new_tab},
+		{FBTK_MOD_CTRL, NSFB_KEY_n, new_tab},
+		{FBTK_MOD_CTRL, NSFB_KEY_w, close_tab},
+		{FBTK_MOD_CTRL, NSFB_KEY_q, quit},
+		{FBTK_MOD_CTRL, NSFB_KEY_f, show_find},
+		{FBTK_MOD_CTRL, NSFB_KEY_h, toggle_history},
+		{FBTK_MOD_CTRL, NSFB_KEY_PLUS, zoom_in},
+		{FBTK_MOD_CTRL, NSFB_KEY_EQUALS, zoom_in},
+		{FBTK_MOD_CTRL, NSFB_KEY_MINUS, zoom_out},
+		{FBTK_MOD_CTRL, NSFB_KEY_0, zoom_normal},
+	};
+	struct gui_window *gw = current_window;
+	int mods = fbtk_modifiers();
+	int held = 0;
+	int key = cbi->event->value.keycode;
+	size_t i;
+
+	if (cbi->event->type != NSFB_EVENT_KEY_DOWN || gw == NULL)
+		return 0;
+
+	if (fb_menu_visible()) {
+		fb_menu_key(key);
+		return 1;
+	}
+	if (fb_local_history_visible() && mods == 0 &&
+	    fb_local_history_keypress(key))
+		return 1;
+
+	if (mods & FBTK_MOD_CTRL)
+		held |= FBTK_MOD_CTRL;
+	if (mods & FBTK_MOD_ALT)
+		held |= FBTK_MOD_ALT;
+
+	if (held == FBTK_MOD_CTRL) {
+		bool back = (mods & FBTK_MOD_SHIFT) != 0;
+
+		if (key == NSFB_KEY_TAB) {
+			step_tab(gw, back ? -1 : 1);
+			return 1;
+		}
+		if (key == NSFB_KEY_PAGEUP || key == NSFB_KEY_PAGEDOWN) {
+			step_tab(gw, key == NSFB_KEY_PAGEUP ? -1 : 1);
+			return 1;
+		}
+	}
+
+	if (held == 0 && key == NSFB_KEY_ESCAPE)
+		return escape(gw);
+
+	for (i = 0; i < NOF_ELEMENTS(shortcuts); i++) {
+		if (shortcuts[i].key == key && shortcuts[i].mods == held) {
+			shortcuts[i].action(gw);
+			return 1;
+		}
+	}
+	return 0;
+}
+
 static int
 fb_browser_window_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
 	struct gui_window *gw = cbi->context;
 	struct browser_widget_s *bwidget = fbtk_get_userpw(widget);
-	browser_mouse_state mouse;
+	browser_mouse_state mouse = 0;
 	int x = cbi->x + bwidget->scrollx;
 	int y = cbi->y + bwidget->scrolly;
+	int mods = fbtk_modifiers();
+	int button;
+	int direction;
 	uint64_t time_now;
 	static struct {
 		enum { CLICK_SINGLE, CLICK_DOUBLE, CLICK_TRIPLE } type;
 		uint64_t time;
 	} last_click;
 
-	if (cbi->event->type != NSFB_EVENT_KEY_DOWN &&
-	    cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
-	NSLOG(tinysurf,
-	      DEEPDEBUG,
-	      "browser window clicked at %d,%d",
-	      cbi->x,
-	      cbi->y);
-
-	switch (cbi->event->type) {
-	case NSFB_EVENT_KEY_DOWN:
-		switch (cbi->event->value.keycode) {
-		case NSFB_KEY_MOUSE_1:
-			browser_window_mouse_click(
-				gw->bw, BROWSER_MOUSE_PRESS_1, x, y);
-			gui_drag.state = GUI_DRAG_PRESSED;
-			gui_drag.button = 1;
-			gui_drag.x = x;
-			gui_drag.y = y;
-			break;
-
-		case NSFB_KEY_MOUSE_3:
-			browser_window_mouse_click(
-				gw->bw, BROWSER_MOUSE_PRESS_2, x, y);
-			gui_drag.state = GUI_DRAG_PRESSED;
-			gui_drag.button = 2;
-			gui_drag.x = x;
-			gui_drag.y = y;
-			break;
-
-		case NSFB_KEY_MOUSE_4:
-			/* scroll up */
-			if (browser_window_scroll_at_point(
-				    gw->bw, x, y, 0, -100) == false)
-				widget_scroll_y(gw, -100, false);
-			break;
-
-		case NSFB_KEY_MOUSE_5:
-			/* scroll down */
-			if (browser_window_scroll_at_point(
-				    gw->bw, x, y, 0, 100) == false)
-				widget_scroll_y(gw, 100, false);
-			break;
-
-		default:
-			break;
-		}
-
+	switch (cbi->event->value.keycode) {
+	case NSFB_KEY_MOUSE_1:
+		button = 1;
 		break;
-	case NSFB_EVENT_KEY_UP:
 
-		mouse = 0;
-		nsu_getmonotonic_ms(&time_now);
-
-		switch (cbi->event->value.keycode) {
-		case NSFB_KEY_MOUSE_1:
-			if (gui_drag.state == GUI_DRAG_DRAG) {
-				/* End of a drag, rather than click */
-
-				if (gui_drag.grabbed_pointer) {
-					/* need to ungrab pointer */
-					fbtk_tgrab_pointer(widget);
-					gui_drag.grabbed_pointer = false;
-				}
-
-				gui_drag.state = GUI_DRAG_NONE;
-
-				/* Tell core */
-				browser_window_mouse_track(gw->bw, 0, x, y);
-				break;
-			}
-			/* This is a click;
-			 * clear PRESSED state and pass to core */
-			gui_drag.state = GUI_DRAG_NONE;
-			mouse = BROWSER_MOUSE_CLICK_1;
-			break;
-
-		case NSFB_KEY_MOUSE_3:
-			if (gui_drag.state == GUI_DRAG_DRAG) {
-				/* End of a drag, rather than click */
-				gui_drag.state = GUI_DRAG_NONE;
-
-				if (gui_drag.grabbed_pointer) {
-					/* need to ungrab pointer */
-					fbtk_tgrab_pointer(widget);
-					gui_drag.grabbed_pointer = false;
-				}
-
-				/* Tell core */
-				browser_window_mouse_track(gw->bw, 0, x, y);
-				break;
-			}
-			/* This is a click;
-			 * clear PRESSED state and pass to core */
-			gui_drag.state = GUI_DRAG_NONE;
-			mouse = BROWSER_MOUSE_CLICK_2;
-			break;
-
-		default:
-			break;
-		}
-
-		/* Determine if it's a double or triple click, allowing
-		 * 0.5 seconds (500ms) between clicks
-		 */
-		if ((time_now < (last_click.time + 500)) &&
-		    (cbi->event->value.keycode != NSFB_KEY_MOUSE_4) &&
-		    (cbi->event->value.keycode != NSFB_KEY_MOUSE_5)) {
-			if (last_click.type == CLICK_SINGLE) {
-				/* Set double click */
-				mouse |= BROWSER_MOUSE_DOUBLE_CLICK;
-				last_click.type = CLICK_DOUBLE;
-
-			} else if (last_click.type == CLICK_DOUBLE) {
-				/* Set triple click */
-				mouse |= BROWSER_MOUSE_TRIPLE_CLICK;
-				last_click.type = CLICK_TRIPLE;
-			} else {
-				/* Set normal click */
-				last_click.type = CLICK_SINGLE;
-			}
-		} else {
-			last_click.type = CLICK_SINGLE;
-		}
-
-		if (mouse) {
-			browser_window_mouse_click(gw->bw, mouse, x, y);
-		}
-
-		last_click.time = time_now;
-
+	case NSFB_KEY_MOUSE_2:
+		button = 2;
 		break;
+
+	case NSFB_KEY_MOUSE_3:
+		if (cbi->event->type == NSFB_EVENT_KEY_DOWN)
+			show_context_menu(gw, cbi->x, cbi->y, x, y);
+		return 1;
+
+	case NSFB_KEY_MOUSE_4:
+	case NSFB_KEY_MOUSE_5:
+		if (cbi->event->type != NSFB_EVENT_KEY_DOWN)
+			return 1;
+		direction = cbi->event->value.keycode == NSFB_KEY_MOUSE_4 ? -1
+									  : 1;
+		if (mods & FBTK_MOD_CTRL)
+			browser_window_set_scale(gw->bw,
+						 direction * -0.1,
+						 false);
+		else if (mods & FBTK_MOD_SHIFT)
+			widget_scroll_x(gw, direction * 100, false);
+		else if (!browser_window_scroll_at_point(
+				 gw->bw, x, y, 0, direction * 100))
+			widget_scroll_y(gw, direction * 100, false);
+		return 1;
+
 	default:
-		break;
+		return 0;
 	}
+
+	if (mods & FBTK_MOD_CTRL)
+		mouse |= BROWSER_MOUSE_MOD_2;
+
+	if (cbi->event->type == NSFB_EVENT_KEY_DOWN) {
+		browser_window_mouse_click(
+			gw->bw,
+			mouse | (button == 1 ? BROWSER_MOUSE_PRESS_1
+					     : BROWSER_MOUSE_PRESS_2),
+			x,
+			y);
+		gui_drag.state = GUI_DRAG_PRESSED;
+		gui_drag.button = button;
+		gui_drag.x = x;
+		gui_drag.y = y;
+		return 1;
+	}
+
+	if (gui_drag.state == GUI_DRAG_NONE)
+		return 1;
+
+	if (gui_drag.state == GUI_DRAG_DRAG) {
+		/* End of a drag, rather than click */
+		gui_drag.state = GUI_DRAG_NONE;
+		if (gui_drag.grabbed_pointer) {
+			fbtk_tgrab_pointer(widget);
+			gui_drag.grabbed_pointer = false;
+		}
+		browser_window_mouse_track(gw->bw, 0, x, y);
+		return 1;
+	}
+	gui_drag.state = GUI_DRAG_NONE;
+
+	mouse |= button == 1 ? BROWSER_MOUSE_CLICK_1 : BROWSER_MOUSE_CLICK_2;
+
+	/* Determine if it's a double or triple click, allowing
+	 * 0.5 seconds (500ms) between clicks
+	 */
+	nsu_getmonotonic_ms(&time_now);
+	if (time_now >= last_click.time + 500 ||
+	    last_click.type == CLICK_TRIPLE) {
+		last_click.type = CLICK_SINGLE;
+	} else if (last_click.type == CLICK_SINGLE) {
+		mouse |= BROWSER_MOUSE_DOUBLE_CLICK;
+		last_click.type = CLICK_DOUBLE;
+	} else {
+		mouse |= BROWSER_MOUSE_TRIPLE_CLICK;
+		last_click.type = CLICK_TRIPLE;
+	}
+	last_click.time = time_now;
+
+	browser_window_mouse_click(gw->bw, mouse, x, y);
 	return 1;
 }
 
-/* called back when movement in browser window */
 static int
 fb_browser_window_move(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
@@ -854,334 +1279,178 @@ fb_browser_window_move(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 }
 
 
-static void fb_update_back_forward(struct gui_window *gw)
-{
-	struct browser_window *bw = gw->bw;
-
-	fbtk_set_bitmap(gw->back,
-			(browser_window_back_available(bw)) ? &left_arrow
-							    : &left_arrow_g);
-	fbtk_set_bitmap(gw->forward,
-			(browser_window_forward_available(bw))
-				? &right_arrow
-				: &right_arrow_g);
-}
-
 static int
 fb_browser_window_input(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
+	static const struct {
+		int keycode;
+		uint32_t plain, shift, ctrl;
+	} keys[] = {
+		{NSFB_KEY_BACKSPACE,
+		 NS_KEY_DELETE_LEFT,
+		 NS_KEY_DELETE_LEFT,
+		 NS_KEY_DELETE_WORD_LEFT},
+		{NSFB_KEY_DELETE,
+		 NS_KEY_DELETE_RIGHT,
+		 NS_KEY_DELETE_RIGHT,
+		 NS_KEY_DELETE_WORD_RIGHT},
+		{NSFB_KEY_TAB, NS_KEY_TAB, NS_KEY_SHIFT_TAB, 0},
+		{NSFB_KEY_RETURN, NS_KEY_CR, NS_KEY_CR, NS_KEY_CR},
+		{NSFB_KEY_ESCAPE, NS_KEY_ESCAPE, NS_KEY_ESCAPE, NS_KEY_ESCAPE},
+		{NSFB_KEY_LEFT,
+		 NS_KEY_LEFT,
+		 NS_KEY_WORD_LEFT,
+		 NS_KEY_WORD_LEFT},
+		{NSFB_KEY_RIGHT,
+		 NS_KEY_RIGHT,
+		 NS_KEY_WORD_RIGHT,
+		 NS_KEY_WORD_RIGHT},
+		{NSFB_KEY_UP, NS_KEY_UP, NS_KEY_UP, NS_KEY_UP},
+		{NSFB_KEY_DOWN, NS_KEY_DOWN, NS_KEY_DOWN, NS_KEY_DOWN},
+		{NSFB_KEY_HOME,
+		 NS_KEY_LINE_START,
+		 NS_KEY_LINE_START,
+		 NS_KEY_TEXT_START},
+		{NSFB_KEY_END,
+		 NS_KEY_LINE_END,
+		 NS_KEY_LINE_END,
+		 NS_KEY_TEXT_END},
+		{NSFB_KEY_PAGEUP, NS_KEY_PAGE_UP, NS_KEY_PAGE_UP, 0},
+		{NSFB_KEY_PAGEDOWN, NS_KEY_PAGE_DOWN, NS_KEY_PAGE_DOWN, 0},
+		{NSFB_KEY_a, 0, 0, NS_KEY_SELECT_ALL},
+		{NSFB_KEY_c, 0, 0, NS_KEY_COPY_SELECTION},
+		{NSFB_KEY_u, 0, 0, NS_KEY_DELETE_LINE},
+		{NSFB_KEY_v, 0, 0, NS_KEY_PASTE},
+		{NSFB_KEY_x, 0, 0, NS_KEY_CUT_SELECTION},
+		{NSFB_KEY_y, 0, 0, NS_KEY_REDO},
+		{NSFB_KEY_z, 0, 0, NS_KEY_UNDO},
+	};
 	struct gui_window *gw = cbi->context;
-	static fbtk_modifier_type modifier = FBTK_MOD_CLEAR;
-	static bool alt;
-	int ucs4 = -1;
+	int mods = fbtk_modifiers();
+	int height = fbtk_get_height(gw->browser);
+	uint32_t nskey = 0;
+	int key;
+	size_t i;
 
-	if (cbi->event == NULL)
+	if (cbi->event->type != NSFB_EVENT_KEY_DOWN)
 		return 0;
 
-	NSLOG(tinysurf, INFO, "got value %d", cbi->event->value.keycode);
+	key = cbi->event->value.keycode;
 
-	switch (cbi->event->type) {
-	case NSFB_EVENT_KEY_DOWN:
-		switch (cbi->event->value.keycode) {
-
-		case NSFB_KEY_DELETE:
-			browser_window_key_press(gw->bw, NS_KEY_DELETE_RIGHT);
-			break;
-
-		case NSFB_KEY_PAGEUP:
-			if (browser_window_key_press(gw->bw, NS_KEY_PAGE_UP) ==
-			    false)
-				widget_scroll_y(gw,
-						-fbtk_get_height(gw->browser),
-						false);
-			break;
-
-		case NSFB_KEY_PAGEDOWN:
-			if (browser_window_key_press(gw->bw,
-						     NS_KEY_PAGE_DOWN) == false)
-				widget_scroll_y(gw,
-						fbtk_get_height(gw->browser),
-						false);
-			break;
-
-		case NSFB_KEY_F5:
-			browser_window_reload(gw->bw, true);
-			break;
-
-		case NSFB_KEY_LALT:
-			alt = true;
-			break;
-
-		case NSFB_KEY_l:
-		case NSFB_KEY_r:
-			if (cbi->event->value.keycode == NSFB_KEY_l) {
-				fbtk_set_text(gw->url, "");
-				fbtk_set_focus(gw->url);
-			} else
-				browser_window_reload(gw->bw, true);
-			break;
-
-		case NSFB_KEY_RIGHT:
-			if (alt) {
-				if (browser_window_forward_available(gw->bw))
-					browser_window_history_forward(gw->bw,
-								       false);
-				fb_update_back_forward(gw);
-
-			} else if (modifier & FBTK_MOD_RCTRL ||
-				   modifier & FBTK_MOD_LCTRL) {
-				/* CTRL held */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_LINE_END) == false)
-					widget_scroll_x(gw, INT_MAX, true);
-
-			} else if (modifier & FBTK_MOD_RSHIFT ||
-				   modifier & FBTK_MOD_LSHIFT) {
-				/* SHIFT held */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_WORD_RIGHT) == false)
-					widget_scroll_x(gw,
-							fbtk_get_width(
-								gw->browser),
-							false);
-
-			} else {
-				/* no modifier */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_RIGHT) == false)
-					widget_scroll_x(gw, 100, false);
-			}
-			break;
-
-		case NSFB_KEY_LEFT:
-			if (alt) {
-				if (browser_window_back_available(gw->bw))
-					browser_window_history_back(gw->bw,
-								    false);
-				fb_update_back_forward(gw);
-
-			} else if (modifier & FBTK_MOD_RCTRL ||
-				   modifier & FBTK_MOD_LCTRL) {
-				/* CTRL held */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_LINE_START) == false)
-					widget_scroll_x(gw, 0, true);
-
-			} else if (modifier & FBTK_MOD_RSHIFT ||
-				   modifier & FBTK_MOD_LSHIFT) {
-				/* SHIFT held */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_WORD_LEFT) == false)
-					widget_scroll_x(gw,
-							-fbtk_get_width(
-								gw->browser),
-							false);
-
-			} else {
-				/* no modifier */
-				if (browser_window_key_press(
-					    gw->bw, NS_KEY_LEFT) == false)
-					widget_scroll_x(gw, -100, false);
-			}
-			break;
-
-		case NSFB_KEY_UP:
-			if (browser_window_key_press(gw->bw, NS_KEY_UP) ==
-			    false)
-				widget_scroll_y(gw, -100, false);
-			break;
-
-		case NSFB_KEY_DOWN:
-			if (browser_window_key_press(gw->bw, NS_KEY_DOWN) ==
-			    false)
-				widget_scroll_y(gw, 100, false);
-			break;
-
-		case NSFB_KEY_MINUS:
-			if (modifier & FBTK_MOD_RCTRL ||
-			    modifier & FBTK_MOD_LCTRL) {
-				browser_window_set_scale(gw->bw, -0.1, false);
-			}
-			break;
-
-		case NSFB_KEY_EQUALS: /* PLUS */
-			if (modifier & FBTK_MOD_RCTRL ||
-			    modifier & FBTK_MOD_LCTRL) {
-				browser_window_set_scale(gw->bw, 0.1, false);
-			}
-			break;
-
-		case NSFB_KEY_0:
-			if (modifier & FBTK_MOD_RCTRL ||
-			    modifier & FBTK_MOD_LCTRL) {
-				browser_window_set_scale(gw->bw, 1.0, true);
-			}
-			break;
-
-		case NSFB_KEY_RSHIFT:
-			modifier |= FBTK_MOD_RSHIFT;
-			break;
-
-		case NSFB_KEY_LSHIFT:
-			modifier |= FBTK_MOD_LSHIFT;
-			break;
-
-		case NSFB_KEY_RCTRL:
-			modifier |= FBTK_MOD_RCTRL;
-			break;
-
-		case NSFB_KEY_LCTRL:
-			modifier |= FBTK_MOD_LCTRL;
-			break;
-
-		case NSFB_KEY_y:
-		case NSFB_KEY_z:
-			if (cbi->event->value.keycode == NSFB_KEY_z &&
-			    (modifier & FBTK_MOD_RCTRL ||
-			     modifier & FBTK_MOD_LCTRL) &&
-			    (modifier & FBTK_MOD_RSHIFT ||
-			     modifier & FBTK_MOD_LSHIFT)) {
-				/* Z pressed with CTRL and SHIFT held */
-				browser_window_key_press(gw->bw, NS_KEY_REDO);
-				break;
-
-			} else if (cbi->event->value.keycode == NSFB_KEY_z &&
-				   (modifier & FBTK_MOD_RCTRL ||
-				    modifier & FBTK_MOD_LCTRL)) {
-				/* Z pressed with CTRL held */
-				browser_window_key_press(gw->bw, NS_KEY_UNDO);
-				break;
-
-			} else if (cbi->event->value.keycode == NSFB_KEY_y &&
-				   (modifier & FBTK_MOD_RCTRL ||
-				    modifier & FBTK_MOD_LCTRL)) {
-				/* Y pressed with CTRL held */
-				browser_window_key_press(gw->bw, NS_KEY_REDO);
-				break;
-			}
-			/* Z or Y pressed but not undo or redo; */
-			fallthrough;
-
-		default:
-			ucs4 = fbtk_keycode_to_ucs4(cbi->event->value.keycode,
-						    modifier);
-			if (ucs4 != -1)
-				browser_window_key_press(gw->bw, ucs4);
-			break;
-		}
-		break;
-
-	case NSFB_EVENT_KEY_UP:
-		switch (cbi->event->value.keycode) {
-		case NSFB_KEY_RSHIFT:
-			modifier &= ~FBTK_MOD_RSHIFT;
-			break;
-
-		case NSFB_KEY_LSHIFT:
-			modifier &= ~FBTK_MOD_LSHIFT;
-			break;
-
-		case NSFB_KEY_RCTRL:
-			modifier &= ~FBTK_MOD_RCTRL;
-			break;
-
-		case NSFB_KEY_LCTRL:
-			modifier &= ~FBTK_MOD_LCTRL;
-			break;
-
-		case NSFB_KEY_LALT:
-			alt = false;
-			break;
-
-		default:
-			break;
-		}
-		break;
-
-	default:
+	for (i = 0; i < NOF_ELEMENTS(keys); i++) {
+		if (keys[i].keycode != key)
+			continue;
+		if (mods & FBTK_MOD_CTRL)
+			nskey = keys[i].ctrl;
+		else if (mods & FBTK_MOD_SHIFT)
+			nskey = keys[i].shift;
+		else
+			nskey = keys[i].plain;
 		break;
 	}
+	if (key == NSFB_KEY_z && (mods & FBTK_MOD_CTRL) &&
+	    (mods & FBTK_MOD_SHIFT))
+		nskey = NS_KEY_REDO;
 
-	return 0;
-}
+	if (nskey == 0) {
+		int ucs4 = -1;
 
-/* left icon click routine */
-static int fb_leftarrow_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
-{
-	struct gui_window *gw = cbi->context;
-	struct browser_window *bw = gw->bw;
+		if ((key & NSFB_KEY_UNICODE) ||
+		    (mods & (FBTK_MOD_CTRL | FBTK_MOD_ALT)) == 0)
+			ucs4 = fbtk_keycode_to_ucs4(key, mods);
+		if (ucs4 < ' ')
+			return 0;
+		nskey = ucs4;
+	}
 
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
+	if (browser_window_key_press(gw->bw, nskey))
+		return 1;
 
-	if (browser_window_back_available(bw))
-		browser_window_history_back(bw, false);
+	if (nskey == ' ') {
+		widget_scroll_y(gw,
+				mods & FBTK_MOD_SHIFT ? -height : height,
+				false);
+		return 1;
+	}
 
-	fb_update_back_forward(gw);
-
+	switch (key) {
+	case NSFB_KEY_LEFT:
+		widget_scroll_x(gw, -100, false);
+		break;
+	case NSFB_KEY_RIGHT:
+		widget_scroll_x(gw, 100, false);
+		break;
+	case NSFB_KEY_UP:
+		widget_scroll_y(gw, -100, false);
+		break;
+	case NSFB_KEY_DOWN:
+		widget_scroll_y(gw, 100, false);
+		break;
+	case NSFB_KEY_PAGEUP:
+		widget_scroll_y(gw, -height, false);
+		break;
+	case NSFB_KEY_PAGEDOWN:
+		widget_scroll_y(gw, height, false);
+		break;
+	case NSFB_KEY_HOME:
+		widget_scroll_y(gw, 0, true);
+		break;
+	case NSFB_KEY_END:
+		widget_scroll_y(gw, INT_MAX / 2, true);
+		break;
+	}
 	return 1;
 }
 
-/* right arrow icon click routine */
-static int fb_rightarrow_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+static int fb_back_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	struct gui_window *gw = cbi->context;
-	struct browser_window *bw = gw->bw;
-
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
-	if (browser_window_forward_available(bw))
-		browser_window_history_forward(bw, false);
-
-	fb_update_back_forward(gw);
+	go_back(cbi->context);
 	return 1;
 }
 
-/* reload icon click routine */
+static int fb_forward_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	go_forward(cbi->context);
+	return 1;
+}
+
 static int fb_reload_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	struct browser_window *bw = cbi->context;
-
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
-	browser_window_reload(bw, true);
+	reload_or_stop(cbi->context);
 	return 1;
 }
 
-/* stop icon click routine */
-static int fb_stop_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+static int fb_history_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	struct browser_window *bw = cbi->context;
+	toggle_history(cbi->context);
+	return 1;
+}
 
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
+static int fb_menu_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	struct gui_window *gw = cbi->context;
+	bool many = window_list->next != NULL;
 
-	browser_window_stop(bw);
-	return 0;
+	fb_menu_begin();
+	fb_menu_add("gtkNewTab", "Ctrl+T", new_tab, true);
+	fb_menu_add("gtkCloseTab", "Ctrl+W", close_tab, many);
+	fb_menu_separator();
+	fb_menu_add("gtkFind", "Ctrl+F", show_find, true);
+	fb_menu_add("gtkZoomPlus", "Ctrl++", zoom_in, true);
+	fb_menu_add("gtkZoomMinus", "Ctrl+-", zoom_out, true);
+	fb_menu_add("gtkZoomNormal", "Ctrl+0", zoom_normal, true);
+	fb_menu_add("gtkFullScreen", "F11", toggle_fullscreen, true);
+	fb_menu_separator();
+	fb_menu_add("gtkHome", "Alt+Home", go_home, true);
+	fb_menu_add("gtkQuitMenu", "Ctrl+Q", quit, true);
+	fb_menu_show(gw, INT_MAX / 2, fbtk_get_height(gw->toolbar));
+	return 1;
 }
 
 static int fb_osk_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
 	map_osk();
-
-	return 0;
-}
-
-/* close browser window icon click routine */
-static int fb_close_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
-{
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
-	fb_complete = true;
-
-	return 0;
+	return 1;
 }
 
 static int fb_scroll_callback(fbtk_widget_t *widget, fbtk_callback_info *cbi)
@@ -1205,438 +1474,304 @@ static int fb_scroll_callback(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 
 static int fb_url_enter(void *pw, char *text)
 {
-	struct browser_window *bw = pw;
-	nsurl *url;
-	nserror error;
+	navigate(pw, text);
+	return 0;
+}
 
-	error = search_web_omni(text, SEARCH_WEB_OMNI_NONE, &url);
-	if (error != NSERROR_OK) {
-		fb_warn_user("Errorcode:", messages_get_errorcode(error));
-	} else {
-		browser_window_navigate(
-			bw, url, NULL, BW_NAVIGATE_HISTORY, NULL, NULL, NULL);
-		nsurl_unref(url);
-		fbtk_set_focus(window_list->browser);
+static int fb_find_prev_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	find(cbi->context, SEARCH_FLAG_BACKWARDS);
+	return 1;
+}
+
+static int fb_find_next_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	find(cbi->context, SEARCH_FLAG_FORWARDS);
+	return 1;
+}
+
+static int fb_find_close_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	hide_find(cbi->context);
+	return 1;
+}
+
+static const struct toolbar_item {
+	char type;
+	size_t slot;
+	struct fbtk_bitmap *image;
+	fbtk_callback click;
+} toolbar_items[] = {
+	{'b', offsetof(struct gui_window, back), &icon_back, fb_back_click},
+	{'f',
+	 offsetof(struct gui_window, forward),
+	 &icon_forward,
+	 fb_forward_click},
+	{'r',
+	 offsetof(struct gui_window, reload),
+	 &icon_reload,
+	 fb_reload_click},
+	{'l',
+	 offsetof(struct gui_window, history),
+	 &icon_history,
+	 fb_history_click},
+	{'m', offsetof(struct gui_window, menu), NULL, fb_menu_click},
+	{'k', offsetof(struct gui_window, osk), &osk_image, fb_osk_click},
+	{'u', offsetof(struct gui_window, url), NULL, NULL},
+};
+
+static const char *toolbar_layout(void)
+{
+	const char *layout = nsoption_charp(fb_toolbar_layout);
+
+	if (layout != NULL)
+		return layout;
+	return nsoption_bool(fb_osk) ? "bfrlukm" : DEFAULT_TOOLBAR_LAYOUT;
+}
+
+static fbtk_widget_t **
+toolbar_slot(struct gui_window *gw, char type, const struct toolbar_item **item)
+{
+	size_t i;
+
+	for (i = 0; i < NOF_ELEMENTS(toolbar_items); i++) {
+		if (toolbar_items[i].type == type) {
+			*item = &toolbar_items[i];
+			return (fbtk_widget_t **)((char *)gw +
+						  toolbar_items[i].slot);
+		}
+	}
+	return NULL;
+}
+
+static void create_toolbar(struct gui_window *gw)
+{
+	const struct toolbar_item *item;
+	const char *type;
+
+	gw->toolbar = fbtk_create_window(gw->window, 0, 0, 0, 0, fbtk_theme.bg);
+
+	for (type = toolbar_layout(); *type != '\0'; type++) {
+		fbtk_widget_t **slot = toolbar_slot(gw, *type, &item);
+
+		if (slot == NULL || *slot != NULL)
+			continue;
+		if (*type == 'u')
+			*slot = fbtk_create_entry(
+				gw->toolbar, NULL, fb_url_enter, NULL, gw);
+		else
+			*slot = fbtk_create_button(
+				gw->toolbar, item->image, item->click, gw);
+	}
+	fbtk_set_mapping(gw->toolbar, true);
+}
+
+static void layout_toolbar(struct gui_window *gw, int size)
+{
+	const struct toolbar_item *item;
+	const char *layout = toolbar_layout();
+	const char *type;
+	int left = 0;
+	int right = fbtk_get_width(gw->toolbar);
+	int gap = max(size / 9, 2);
+
+	for (type = layout; *type != '\0' && *type != 'u'; type++) {
+		fbtk_widget_t **slot = toolbar_slot(gw, *type, &item);
+
+		if (slot != NULL) {
+			fbtk_set_pos_and_size(*slot, left, 0, size, size);
+			left += size;
+		}
+	}
+	if (*type == '\0')
+		return;
+
+	for (type = layout + strlen(layout) - 1; *type != 'u'; type--) {
+		fbtk_widget_t **slot = toolbar_slot(gw, *type, &item);
+
+		if (slot != NULL) {
+			right -= size;
+			fbtk_set_pos_and_size(*slot, right, 0, size, size);
+		}
+	}
+	fbtk_set_pos_and_size(gw->url,
+			      left + gap,
+			      gap,
+			      max(right - left - 2 * gap, 1),
+			      size - 2 * gap);
+}
+
+static void create_find_bar(struct gui_window *gw)
+{
+	gw->find = fbtk_create_window(gw->window, 0, 0, 0, 0, fbtk_theme.bg);
+	gw->find_text = fbtk_create_entry(gw->find,
+					  messages_get("gtkFindPlaceholder"),
+					  find_entered,
+					  find_changed,
+					  gw);
+	gw->find_prev = fbtk_create_button(
+		gw->find, &icon_up, fb_find_prev_click, gw);
+	gw->find_next = fbtk_create_button(
+		gw->find, &icon_down, fb_find_next_click, gw);
+	gw->find_close = fbtk_create_button(
+		gw->find, &icon_close, fb_find_close_click, gw);
+}
+
+static void layout_find_bar(struct gui_window *gw, int size)
+{
+	int gap = max(size / 9, 2);
+	int width = fbtk_get_width(gw->find);
+
+	fbtk_set_pos_and_size(gw->find_text,
+			      gap,
+			      gap,
+			      max(width - 3 * size - 2 * gap, 1),
+			      size - 2 * gap);
+	fbtk_set_pos_and_size(gw->find_prev, width - 3 * size, 0, size, size);
+	fbtk_set_pos_and_size(gw->find_next, width - 2 * size, 0, size, size);
+	fbtk_set_pos_and_size(gw->find_close, width - size, 0, size, size);
+}
+
+static int tab_width(fbtk_widget_t *tabs)
+{
+	struct gui_window *gw;
+	int count = 0;
+
+	for (gw = window_list; gw != NULL; gw = gw->next)
+		count++;
+	return max(min((fbtk_get_width(tabs) - fbtk_get_height(tabs)) / count,
+		       fbtk_theme.font_size * 15),
+		   1);
+}
+
+static bool has_close(struct gui_window *gw, int width)
+{
+	return width > icon_close.width + 10 &&
+	       (gw == current_window || width > icon_close.width * 5);
+}
+
+static int fb_tabs_redraw(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	nsfb_t *nsfb = fbtk_get_nsfb(widget);
+	int width = tab_width(widget);
+	struct gui_window *gw;
+	nsfb_bbox_t box, tab, r;
+
+	fbtk_get_bbox(widget, &box);
+	nsfb_claim(nsfb, &box);
+	nsfb_plot_rectangle_fill(nsfb, &box, fbtk_theme.bg);
+
+	tab = box;
+	tab.x1 = tab.x0 + width;
+	for (gw = window_list; gw != NULL; gw = gw->next) {
+		bool active = gw == current_window;
+		colour bg = active ? fbtk_theme.hover : fbtk_theme.bg;
+		colour fg = active ? fbtk_theme.fg
+				   : fbtk_mix(fbtk_theme.bg, fbtk_theme.fg, 65);
+		const char *title = gw->title;
+
+		if (title == NULL || title[0] == '\0')
+			title = messages_get("NewTab");
+
+		nsfb_plot_rectangle_fill(nsfb, &tab, bg);
+		r = tab;
+		if (active) {
+			r.y0 = r.y1 - 2;
+			nsfb_plot_rectangle_fill(nsfb, &r, fbtk_theme.accent);
+		} else {
+			r.x0 = r.x1 - 1;
+			nsfb_plot_rectangle_fill(nsfb, &r, fbtk_theme.border);
+		}
+
+		r = tab;
+		r.x0 += 6;
+		r.x1 -= has_close(gw, width) ? icon_close.width + 4 : 4;
+		if (r.x1 > r.x0)
+			fbtk_draw_label(&r, title, fg, bg);
+		if (has_close(gw, width)) {
+			fbtk_draw_icon(
+				nsfb,
+				&icon_close,
+				r.x1,
+				r.y0 + (r.y1 - r.y0 - icon_close.height) / 2,
+				bg,
+				FBTK_ICON_TEXT,
+				active);
+		}
+		tab.x0 += width;
+		tab.x1 += width;
 	}
 
+	fbtk_draw_icon(nsfb,
+		       &icon_add,
+		       tab.x0 + (fbtk_get_height(widget) - icon_add.width) / 2,
+		       tab.y0 + (fbtk_get_height(widget) - icon_add.height) / 2,
+		       fbtk_theme.bg,
+		       FBTK_ICON_TEXT,
+		       true);
+	nsfb_update(nsfb, &box);
 	return 0;
 }
 
-static int fb_url_move(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+static int fb_tabs_click(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	framebuffer_set_cursor(&caret_image);
-	return 0;
+	int key = cbi->event->value.keycode;
+	bool down = cbi->event->type == NSFB_EVENT_KEY_DOWN;
+	int width = tab_width(widget);
+	int index = cbi->x / width;
+	struct gui_window *gw = window_list;
+
+	if (key == NSFB_KEY_MOUSE_4 || key == NSFB_KEY_MOUSE_5) {
+		if (down)
+			step_tab(current_window,
+				 key == NSFB_KEY_MOUSE_4 ? -1 : 1);
+		return 1;
+	}
+
+	while (gw != NULL && index > 0) {
+		gw = gw->next;
+		index--;
+	}
+
+	if (gw == NULL) {
+		if (!down && key == NSFB_KEY_MOUSE_1)
+			new_tab(current_window);
+	} else if (key == NSFB_KEY_MOUSE_2) {
+		if (!down)
+			close_tab(gw);
+	} else if (key == NSFB_KEY_MOUSE_1) {
+		bool on_close = has_close(gw, width) &&
+				cbi->x % width >= width - icon_close.width - 4;
+		if (on_close && !down)
+			close_tab(gw);
+		else if (!on_close && down)
+			switch_to(gw);
+	}
+	return 1;
 }
 
-static int set_ptr_default_move(fbtk_widget_t *widget, fbtk_callback_info *cbi)
-{
-	framebuffer_set_cursor(&pointer_image);
-	return 0;
-}
-
-static int
-fb_localhistory_btn_clik(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+static int fb_status_redraw(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
 	struct gui_window *gw = cbi->context;
+	nsfb_t *nsfb = fbtk_get_nsfb(widget);
+	nsfb_bbox_t box, r;
 
-	if (cbi->event->type != NSFB_EVENT_KEY_UP)
-		return 0;
-
-	fb_local_history_present(fbtk, gw->bw);
-
+	fbtk_get_bbox(widget, &box);
+	nsfb_claim(nsfb, &box);
+	r = (nsfb_bbox_t){box.x0 - 8, box.y0, box.x1, box.y1 + 8};
+	fbtk_draw_box(nsfb, &r, 6, fbtk_theme.bg, fbtk_theme.border);
+	r = (nsfb_bbox_t){box.x0 + 5, box.y0, box.x1 - 6, box.y1};
+	fbtk_draw_label(&r, gw->status_text, fbtk_theme.fg, fbtk_theme.bg);
+	nsfb_update(nsfb, &box);
 	return 0;
 }
 
-
-/** Create a toolbar window and populate it with buttons.
- *
- * The toolbar layout uses a character to define buttons type and position:
- * b - back
- * l - local history
- * f - forward
- * s - stop
- * r - refresh
- * u - url bar expands to fit remaining space
- * t - throbber/activity indicator
- * c - close the current window
- *
- * The default layout is "blfsrut" there should be no more than a
- * single url bar entry or behaviour will be undefined.
- *
- * @param gw Parent window
- * @param toolbar_height The height in pixels of the toolbar
- * @param padding The padding in pixels round each element of the toolbar
- * @param frame_col Frame colour.
- * @param toolbar_layout A string defining which buttons and controls
- *                       should be added to the toolbar. May be empty
- *                       string to disable the bar..
- *
- */
-static fbtk_widget_t *create_toolbar(struct gui_window *gw,
-				     int toolbar_height,
-				     int padding,
-				     colour frame_col,
-				     const char *toolbar_layout)
+static int fb_status_enter(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	fbtk_widget_t *toolbar;
-	fbtk_widget_t *widget;
-
-	int xpos; /* The position of the next widget. */
-	int xlhs = 0; /* extent of the left hand side widgets */
-	int xdir = 1; /* the direction of movement + or - 1 */
-	const char *itmtype; /* type of the next item */
-
-	if (toolbar_layout == NULL) {
-		toolbar_layout = NSFB_TOOLBAR_DEFAULT_LAYOUT;
-	}
-
-	NSLOG(tinysurf, INFO, "Using toolbar layout %s", toolbar_layout);
-
-	itmtype = toolbar_layout;
-
-	/* check for the toolbar being disabled */
-	if ((*itmtype == 0) || (*itmtype == 'q')) {
-		return NULL;
-	}
-
-	toolbar = fbtk_create_window(
-		gw->window, 0, 0, 0, toolbar_height, frame_col);
-
-	if (toolbar == NULL) {
-		return NULL;
-	}
-
-	fbtk_set_handler(
-		toolbar, FBTK_CBT_POINTERENTER, set_ptr_default_move, NULL);
-
-
-	xpos = padding;
-
-	/* loop proceeds creating widget on the left hand side until
-	 * it runs out of layout or encounters a url bar declaration
-	 * wherupon it works backwards from the end of the layout
-	 * untill the space left is for the url bar
-	 */
-	while ((itmtype >= toolbar_layout) && (*itmtype != 0) && (xdir != 0)) {
-
-		NSLOG(tinysurf, INFO, "toolbar adding %c", *itmtype);
-
-
-		switch (*itmtype) {
-
-		case 'b': /* back */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - left_arrow.width,
-				padding,
-				left_arrow.width,
-				-padding,
-				frame_col,
-				&left_arrow,
-				fb_leftarrow_click,
-				gw);
-			gw->back = widget; /* keep reference */
-			break;
-
-		case 'l': /* local history */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - history_image.width,
-				padding,
-				history_image.width,
-				-padding,
-				frame_col,
-				&history_image,
-				fb_localhistory_btn_clik,
-				gw);
-			gw->history = widget;
-			break;
-
-		case 'f': /* forward */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - right_arrow.width,
-				padding,
-				right_arrow.width,
-				-padding,
-				frame_col,
-				&right_arrow,
-				fb_rightarrow_click,
-				gw);
-			gw->forward = widget;
-			break;
-
-		case 'c': /* close the current window */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - stop_image_g.width,
-				padding,
-				stop_image_g.width,
-				-padding,
-				frame_col,
-				&stop_image_g,
-				fb_close_click,
-				gw->bw);
-			gw->close = widget;
-			break;
-
-		case 's': /* stop  */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - stop_image.width,
-				padding,
-				stop_image.width,
-				-padding,
-				frame_col,
-				&stop_image,
-				fb_stop_click,
-				gw->bw);
-			gw->stop = widget;
-			break;
-
-		case 'r': /* reload */
-			widget = fbtk_create_button(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - reload.width,
-				padding,
-				reload.width,
-				-padding,
-				frame_col,
-				&reload,
-				fb_reload_click,
-				gw->bw);
-			gw->reload = widget;
-			break;
-
-		case 't': /* throbber/activity indicator */
-			widget = fbtk_create_bitmap(
-				toolbar,
-				(xdir == 1) ? xpos : xpos - throbber0.width,
-				padding,
-				throbber0.width,
-				-padding,
-				frame_col,
-				&throbber0);
-			gw->throbber = widget;
-			break;
-
-
-		case 'u': /* url bar*/
-			if (xdir == -1) {
-				/* met the u going backwards add url
-				 * now we know available extent
-				 */
-
-				widget = fbtk_create_writable_text(
-					toolbar,
-					xlhs,
-					padding,
-					xpos - xlhs,
-					-padding,
-					FB_COLOUR_WHITE,
-					FB_COLOUR_BLACK,
-					true,
-					fb_url_enter,
-					gw->bw);
-
-				fbtk_set_handler(widget,
-						 FBTK_CBT_POINTERENTER,
-						 fb_url_move,
-						 gw->bw);
-
-				gw->url = widget; /* keep reference */
-
-				/* toolbar is complete */
-				xdir = 0;
-				break;
-			}
-			/* met url going forwards, note position and
-			 * reverse direction
-			 */
-			itmtype = toolbar_layout + strlen(toolbar_layout);
-			xdir = -1;
-			xlhs = xpos;
-			xpos = (2 * fbtk_get_width(toolbar));
-			widget = toolbar;
-			break;
-
-		default:
-			widget = NULL;
-			xdir = 0;
-			NSLOG(tinysurf,
-			      INFO,
-			      "Unknown element %c in toolbar layout",
-			      *itmtype);
-			break;
-		}
-
-		if (widget != NULL) {
-			xpos += (xdir * (fbtk_get_width(widget) + padding));
-		}
-
-		NSLOG(tinysurf, INFO, "xpos is %d", xpos);
-
-		itmtype += xdir;
-	}
-
-	fbtk_set_mapping(toolbar, true);
-
-	return toolbar;
+	hide_status(cbi->context);
+	return 0;
 }
 
-
-/** Resize a toolbar.
- *
- * @param gw Parent window
- * @param toolbar_height The height in pixels of the toolbar
- * @param padding The padding in pixels round each element of the toolbar
- * @param toolbar_layout A string defining which buttons and controls
- *                       should be added to the toolbar. May be empty
- *                       string to disable the bar.
- */
-static void resize_toolbar(struct gui_window *gw,
-			   int toolbar_height,
-			   int padding,
-			   const char *toolbar_layout)
-{
-	fbtk_widget_t *widget;
-
-	int xpos; /* The position of the next widget. */
-	int xlhs = 0; /* extent of the left hand side widgets */
-	int xdir = 1; /* the direction of movement + or - 1 */
-	const char *itmtype; /* type of the next item */
-	int x = 0, y = 0, w = 0, h = 0;
-
-	if (gw->toolbar == NULL) {
-		return;
-	}
-
-	if (toolbar_layout == NULL) {
-		toolbar_layout = NSFB_TOOLBAR_DEFAULT_LAYOUT;
-	}
-
-	itmtype = toolbar_layout;
-
-	if (*itmtype == 0) {
-		return;
-	}
-
-	fbtk_set_pos_and_size(gw->toolbar, 0, 0, 0, toolbar_height);
-
-	xpos = padding;
-
-	/* loop proceeds creating widget on the left hand side until
-	 * it runs out of layout or encounters a url bar declaration
-	 * wherupon it works backwards from the end of the layout
-	 * untill the space left is for the url bar
-	 */
-	while (itmtype >= toolbar_layout && xdir != 0) {
-
-		switch (*itmtype) {
-		case 'b': /* back */
-			widget = gw->back;
-			x = (xdir == 1) ? xpos : xpos - left_arrow.width;
-			y = padding;
-			w = left_arrow.width;
-			h = -padding;
-			break;
-
-		case 'l': /* local history */
-			widget = gw->history;
-			x = (xdir == 1) ? xpos : xpos - history_image.width;
-			y = padding;
-			w = history_image.width;
-			h = -padding;
-			break;
-
-		case 'f': /* forward */
-			widget = gw->forward;
-			x = (xdir == 1) ? xpos : xpos - right_arrow.width;
-			y = padding;
-			w = right_arrow.width;
-			h = -padding;
-			break;
-
-		case 'c': /* close the current window */
-			widget = gw->close;
-			x = (xdir == 1) ? xpos : xpos - stop_image_g.width;
-			y = padding;
-			w = stop_image_g.width;
-			h = -padding;
-			break;
-
-		case 's': /* stop  */
-			widget = gw->stop;
-			x = (xdir == 1) ? xpos : xpos - stop_image.width;
-			y = padding;
-			w = stop_image.width;
-			h = -padding;
-			break;
-
-		case 'r': /* reload */
-			widget = gw->reload;
-			x = (xdir == 1) ? xpos : xpos - reload.width;
-			y = padding;
-			w = reload.width;
-			h = -padding;
-			break;
-
-		case 't': /* throbber/activity indicator */
-			widget = gw->throbber;
-			x = (xdir == 1) ? xpos : xpos - throbber0.width;
-			y = padding;
-			w = throbber0.width;
-			h = -padding;
-			break;
-
-
-		case 'u': /* url bar*/
-			if (xdir == -1) {
-				/* met the u going backwards add url
-				 * now we know available extent
-				 */
-				widget = gw->url;
-				x = xlhs;
-				y = padding;
-				w = xpos - xlhs;
-				h = -padding;
-
-				/* toolbar is complete */
-				xdir = 0;
-				break;
-			}
-			/* met url going forwards, note position and
-			 * reverse direction
-			 */
-			itmtype = toolbar_layout + strlen(toolbar_layout);
-			xdir = -1;
-			xlhs = xpos;
-			w = fbtk_get_width(gw->toolbar);
-			xpos = 2 * w;
-			widget = gw->toolbar;
-			break;
-
-		default:
-			widget = NULL;
-			break;
-		}
-
-		if (widget != NULL) {
-			if (widget != gw->toolbar)
-				fbtk_set_pos_and_size(widget, x, y, w, h);
-			xpos += xdir * (w + padding);
-		}
-
-		itmtype += xdir;
-	}
-}
-
-/** Routine called when "stripped of focus" event occours for browser widget.
- *
- * @param widget The widget reciving "stripped of focus" event.
- * @param cbi The callback parameters.
- * @return The callback result.
- */
 static int
 fb_browser_window_strip_focus(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
@@ -1645,20 +1780,31 @@ fb_browser_window_strip_focus(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 	return 0;
 }
 
-static void create_browser_widget(struct gui_window *gw,
-				  int toolbar_height,
-				  int furniture_width)
+static void create_window(struct gui_window *gw)
 {
-	struct browser_widget_s *browser_widget;
-	browser_widget = calloc(1, sizeof(struct browser_widget_s));
+	gw->window = fbtk_create_window(fbtk, 0, 0, 0, 0, fbtk_theme.bg);
+
+	create_toolbar(gw);
+
+	gw->tabs = fbtk_create_user(gw->window, 0, 0, 0, 0, NULL);
+	fbtk_unmap(gw->tabs);
+	fbtk_set_handler(gw->tabs, FBTK_CBT_REDRAW, fb_tabs_redraw, gw);
+	fbtk_set_handler(gw->tabs, FBTK_CBT_CLICK, fb_tabs_click, gw);
+
+	create_find_bar(gw);
+
+	gw->hscroll = fbtk_create_scroll(
+		gw->window, false, fb_scroll_callback, gw);
+	gw->vscroll = fbtk_create_scroll(
+		gw->window, true, fb_scroll_callback, gw);
 
 	gw->browser = fbtk_create_user(gw->window,
 				       0,
-				       toolbar_height,
-				       -furniture_width,
-				       -furniture_width,
-				       browser_widget);
-
+				       0,
+				       0,
+				       0,
+				       calloc(1,
+					      sizeof(struct browser_widget_s)));
 	fbtk_set_handler(
 		gw->browser, FBTK_CBT_REDRAW, fb_browser_window_redraw, gw);
 	fbtk_set_handler(
@@ -1673,199 +1819,108 @@ static void create_browser_widget(struct gui_window *gw,
 			 gw);
 	fbtk_set_handler(
 		gw->browser, FBTK_CBT_POINTERMOVE, fb_browser_window_move, gw);
-}
 
-static void resize_browser_widget(struct gui_window *gw,
-				  int x,
-				  int y,
-				  int width,
-				  int height)
-{
-	fbtk_set_pos_and_size(gw->browser, x, y, width, height);
-	browser_window_schedule_reformat(gw->bw);
-}
-
-static void
-create_normal_browser_window(struct gui_window *gw, int furniture_width)
-{
-	fbtk_widget_t *widget;
-	fbtk_widget_t *toolbar;
-	int statusbar_width = 0;
-	int toolbar_height = nsoption_int(fb_toolbar_size);
-
-	NSLOG(tinysurf, INFO, "Normal window");
-
-	gw->window = fbtk_create_window(fbtk, 0, 0, 0, 0, 0);
-
-	statusbar_width = nsoption_int(toolbar_status_size) *
-			  fbtk_get_width(gw->window) / 10000;
-
-	/* toolbar */
-	toolbar = create_toolbar(gw,
-				 toolbar_height,
-				 2,
-				 FB_FRAME_COLOUR,
-				 nsoption_charp(fb_toolbar_layout));
-	gw->toolbar = toolbar;
-
-	/* set the actually created toolbar height */
-	if (toolbar != NULL) {
-		toolbar_height = fbtk_get_height(toolbar);
-	} else {
-		toolbar_height = 0;
-	}
-
-	/* status bar */
-	gw->status = fbtk_create_text(gw->window,
-				      0,
-				      fbtk_get_height(gw->window) -
-					      furniture_width,
-				      statusbar_width,
-				      furniture_width,
-				      FB_FRAME_COLOUR,
-				      FB_COLOUR_BLACK,
-				      false);
+	gw->status = fbtk_create_user(gw->window, 0, 0, 0, 0, NULL);
+	fbtk_unmap(gw->status);
+	fbtk_set_handler(gw->status, FBTK_CBT_REDRAW, fb_status_redraw, gw);
 	fbtk_set_handler(
-		gw->status, FBTK_CBT_POINTERENTER, set_ptr_default_move, NULL);
-
-	NSLOG(tinysurf,
-	      INFO,
-	      "status bar %p at %d,%d",
-	      gw->status,
-	      fbtk_get_absx(gw->status),
-	      fbtk_get_absy(gw->status));
-
-	/* create horizontal scrollbar */
-	gw->hscroll = fbtk_create_hscroll(
-		gw->window,
-		statusbar_width,
-		fbtk_get_height(gw->window) - furniture_width,
-		fbtk_get_width(gw->window) - statusbar_width - furniture_width,
-		furniture_width,
-		FB_SCROLL_COLOUR,
-		FB_FRAME_COLOUR,
-		fb_scroll_callback,
-		gw);
-
-	/* fill bottom right area */
-
-	if (nsoption_bool(fb_osk) == true) {
-		widget = fbtk_create_text_button(
-			gw->window,
-			fbtk_get_width(gw->window) - furniture_width,
-			fbtk_get_height(gw->window) - furniture_width,
-			furniture_width,
-			furniture_width,
-			FB_FRAME_COLOUR,
-			FB_COLOUR_BLACK,
-			fb_osk_click,
-			NULL);
-		widget = fbtk_create_button(
-			gw->window,
-			fbtk_get_width(gw->window) - furniture_width,
-			fbtk_get_height(gw->window) - furniture_width,
-			furniture_width,
-			furniture_width,
-			FB_FRAME_COLOUR,
-			&osk_image,
-			fb_osk_click,
-			NULL);
-	} else {
-		widget = fbtk_create_fill(
-			gw->window,
-			fbtk_get_width(gw->window) - furniture_width,
-			fbtk_get_height(gw->window) - furniture_width,
-			furniture_width,
-			furniture_width,
-			FB_FRAME_COLOUR);
-
-		fbtk_set_handler(widget,
-				 FBTK_CBT_POINTERENTER,
-				 set_ptr_default_move,
-				 NULL);
-	}
-
-	gw->bottom_right = widget;
-
-	/* create vertical scrollbar */
-	gw->vscroll = fbtk_create_vscroll(
-		gw->window,
-		fbtk_get_width(gw->window) - furniture_width,
-		toolbar_height,
-		furniture_width,
-		fbtk_get_height(gw->window) - toolbar_height - furniture_width,
-		FB_SCROLL_COLOUR,
-		FB_FRAME_COLOUR,
-		fb_scroll_callback,
-		gw);
-
-	/* browser widget */
-	create_browser_widget(gw,
-			      toolbar_height,
-			      nsoption_int(fb_furniture_size));
-
-	/* Give browser_window's user widget input focus */
-	fbtk_set_focus(gw->browser);
+		gw->status, FBTK_CBT_POINTERENTER, fb_status_enter, gw);
 }
 
-static void
-resize_normal_browser_window(struct gui_window *gw, int furniture_width)
+static int
+place_bar(fbtk_widget_t *widget, bool visible, int y, int width, int height)
 {
-	bool resized;
-	int width, height;
-	int statusbar_width;
-	int toolbar_height = fbtk_get_height(gw->toolbar);
+	if (!visible) {
+		fbtk_unmap(widget);
+		return y;
+	}
+	fbtk_set_pos_and_size(widget, 0, y, width, height);
+	if (!fbtk_is_mapped(widget))
+		fbtk_set_mapping(widget, true);
+	return y + height;
+}
 
-	/* Resize the main window widget */
-	resized = fbtk_set_pos_and_size(gw->window, 0, 0, 0, 0);
-	if (!resized)
-		return;
+static bool needs_hscroll(struct gui_window *gw)
+{
+	int width = 0, height = 0;
 
+	browser_window_get_extents(gw->bw, true, &width, &height);
+	return width > fbtk_get_width(gw->browser);
+}
+
+static void layout_window(struct gui_window *gw)
+{
+	int size = nsoption_int(fb_toolbar_size);
+	int slim = nsoption_int(fb_furniture_size);
+	bool hscroll;
+	int width, height, page_width;
+	int y = 0;
+
+	fbtk_set_pos_and_size(gw->window, 0, 0, 0, 0);
 	width = fbtk_get_width(gw->window);
 	height = fbtk_get_height(gw->window);
-	statusbar_width = nsoption_int(toolbar_status_size) * width / 10000;
+	page_width = max(width - slim, 1);
 
-	resize_toolbar(
-		gw, toolbar_height, 2, nsoption_charp(fb_toolbar_layout));
-	fbtk_set_pos_and_size(gw->status,
-			      0,
-			      height - furniture_width,
-			      statusbar_width,
-			      furniture_width);
-	fbtk_reposition_hscroll(gw->hscroll,
-				statusbar_width,
-				height - furniture_width,
-				width - statusbar_width - furniture_width,
-				furniture_width);
-	fbtk_set_pos_and_size(gw->bottom_right,
-			      width - furniture_width,
-			      height - furniture_width,
-			      furniture_width,
-			      furniture_width);
-	fbtk_reposition_vscroll(gw->vscroll,
-				width - furniture_width,
-				toolbar_height,
-				furniture_width,
-				height - toolbar_height - furniture_width);
-	resize_browser_widget(gw,
-			      0,
-			      toolbar_height,
-			      width - furniture_width,
-			      height - furniture_width - toolbar_height);
+	hide_status(gw);
+
+	y = place_bar(gw->toolbar, toolbar_layout()[0] != '\0', y, width, size);
+	layout_toolbar(gw, size);
+	y = place_bar(gw->tabs,
+		      window_list != NULL && window_list->next != NULL,
+		      y,
+		      width,
+		      max(size * 3 / 4, icon_close.height + 2));
+	y = place_bar(gw->find, gw->finding, y, width, size);
+	layout_find_bar(gw, size);
+
+	hscroll = fbtk_is_mapped(gw->hscroll);
+	if (hscroll) {
+		height -= slim;
+		fbtk_set_pos_and_size(gw->hscroll, 0, height, page_width, slim);
+	}
+	fbtk_set_pos_and_size(
+		gw->vscroll, page_width, y, slim, max(height - y, 1));
+	if (fbtk_set_pos_and_size(
+		    gw->browser, 0, y, page_width, max(height - y, 1)) &&
+	    browser_window_has_content(gw->bw))
+		browser_window_schedule_reformat(gw->bw);
+}
+
+static void switch_to(struct gui_window *gw)
+{
+	if (gw == current_window)
+		return;
+
+	if (current_window != NULL) {
+		fb_menu_hide();
+		fb_local_history_hide();
+		fbtk_unmap(current_window->window);
+	}
+	gui_drag.state = GUI_DRAG_NONE;
+	current_window = gw;
+	layout_window(gw);
+	fbtk_set_mapping(gw->window, true);
+	fb_refresh_window(gw);
+	fbtk_set_focus(gw->browser);
+	update_toolbar(gw);
+	show_title(gw);
 }
 
 static void gui_window_add_to_window_list(struct gui_window *gw)
 {
+	struct gui_window *last = window_list;
+
 	gw->next = NULL;
 	gw->prev = NULL;
 
-	if (window_list == NULL) {
+	if (last == NULL) {
 		window_list = gw;
-	} else {
-		window_list->prev = gw;
-		gw->next = window_list;
-		window_list = gw;
+		return;
 	}
+	while (last->next != NULL)
+		last = last->next;
+	last->next = gw;
+	gw->prev = last;
 }
 
 static void gui_window_remove_from_window_list(struct gui_window *gw)
@@ -1906,23 +1961,48 @@ static struct gui_window *gui_window_create(struct browser_window *bw,
 	 */
 	gw->bw = bw;
 
-	create_normal_browser_window(gw, nsoption_int(fb_furniture_size));
-
-	/* map and request redraw of gui window */
-	fbtk_set_mapping(gw->window, true);
+	create_window(gw);
+	fbtk_unmap(gw->hscroll);
 
 	/* Add it to the window list */
 	gui_window_add_to_window_list(gw);
+
+	if (current_window == NULL || (flags & GW_CREATE_TAB) == 0 ||
+	    (flags & GW_CREATE_FOREGROUND) != 0) {
+		switch_to(gw);
+		if (flags & GW_CREATE_FOCUS_LOCATION)
+			focus_url(gw);
+	} else {
+		layout_window(gw);
+		layout_window(current_window);
+		fb_refresh_window(current_window);
+	}
 
 	return gw;
 }
 
 static void gui_window_destroy(struct gui_window *gw)
 {
+	struct gui_window *neighbour = gw->next != NULL ? gw->next : gw->prev;
+
+	fb_menu_hide();
+	fb_local_history_hide();
 	gui_window_remove_from_window_list(gw);
+
+	if (gw == current_window) {
+		current_window = NULL;
+		if (neighbour != NULL && !fb_complete)
+			switch_to(neighbour);
+	} else if (current_window != NULL) {
+		layout_window(current_window);
+		fb_refresh_window(current_window);
+	}
 
 	fbtk_destroy_widget(gw->window);
 
+	free(gw->title);
+	free(gw->status_text);
+	free(gw->idle_status);
 	free(gw);
 }
 
@@ -2010,6 +2090,17 @@ gui_window_get_dimensions(struct gui_window *gw, int *width, int *height)
 static void gui_window_update_extent(struct gui_window *gw)
 {
 	int w, h;
+	bool hscroll = needs_hscroll(gw);
+
+	if (hscroll != fbtk_is_mapped(gw->hscroll)) {
+		if (hscroll)
+			fbtk_set_mapping(gw->hscroll, true);
+		else
+			fbtk_unmap(gw->hscroll);
+		layout_window(gw);
+		fb_refresh_window(gw);
+	}
+
 	browser_window_get_extents(gw->bw, true, &w, &h);
 
 	fbtk_set_scroll_parameters(
@@ -2019,14 +2110,45 @@ static void gui_window_update_extent(struct gui_window *gw)
 		gw->vscroll, 0, h, fbtk_get_height(gw->browser), 100);
 }
 
-static void gui_window_set_status(struct gui_window *g, const char *text)
+static void gui_window_set_status(struct gui_window *gw, const char *text)
 {
-	fbtk_set_text(g->status, text);
+	int width = fbtk_get_width(gw->browser);
+	int height = fbtk_theme.font_size + 6;
+	char *copy;
+
+	if (text == NULL)
+		text = "";
+	if (gw->status_text != NULL && strcmp(gw->status_text, text) == 0 &&
+	    fbtk_is_mapped(gw->status))
+		return;
+
+	copy = strdup(text);
+	if (copy == NULL)
+		return;
+	hide_status(gw);
+	free(gw->status_text);
+	gw->status_text = copy;
+
+	if (copy[0] == '\0' || (!gw->loading && gw->idle_status != NULL &&
+				strcmp(copy, gw->idle_status) == 0))
+		return;
+
+	fbtk_set_pos_and_size(gw->status,
+			      0,
+			      fbtk_get_absy(gw->browser) +
+				      fbtk_get_height(gw->browser) - height,
+			      min(fbtk_text_width(copy, strlen(copy)) + 12,
+				  width * 3 / 4),
+			      height);
+	fbtk_set_mapping(gw->status, true);
 }
 
 static void
 gui_window_set_pointer(struct gui_window *g, gui_pointer_shape shape)
 {
+	if (g != current_window || fb_menu_visible())
+		return;
+
 	switch (shape) {
 	case GUI_POINTER_POINT:
 		framebuffer_set_cursor(&hand_image);
@@ -2056,78 +2178,22 @@ gui_window_set_pointer(struct gui_window *g, gui_pointer_shape shape)
 
 static nserror gui_window_set_url(struct gui_window *g, nsurl *url)
 {
-	fbtk_set_text(g->url, nsurl_access(url));
+	if (g->url != NULL && !fbtk_has_focus(g->url))
+		fbtk_set_text(g->url, nsurl_access(url));
+	update_toolbar(g);
 	return NSERROR_OK;
 }
 
-static void throbber_advance(void *pw)
+static void set_loading(struct gui_window *gw, bool loading)
 {
-	struct gui_window *g = pw;
-	struct fbtk_bitmap *image;
-
-	switch (g->throbber_index) {
-	case 0:
-		image = &throbber1;
-		g->throbber_index = 1;
-		break;
-
-	case 1:
-		image = &throbber2;
-		g->throbber_index = 2;
-		break;
-
-	case 2:
-		image = &throbber3;
-		g->throbber_index = 3;
-		break;
-
-	case 3:
-		image = &throbber4;
-		g->throbber_index = 4;
-		break;
-
-	case 4:
-		image = &throbber5;
-		g->throbber_index = 5;
-		break;
-
-	case 5:
-		image = &throbber6;
-		g->throbber_index = 6;
-		break;
-
-	case 6:
-		image = &throbber7;
-		g->throbber_index = 7;
-		break;
-
-	case 7:
-		image = &throbber8;
-		g->throbber_index = 0;
-		break;
-
-	default:
-		return;
+	gw->loading = loading;
+	if (!loading) {
+		free(gw->idle_status);
+		gw->idle_status = strdup(
+			gw->status_text != NULL ? gw->status_text : "");
+		hide_status(gw);
 	}
-
-	if (g->throbber_index >= 0) {
-		fbtk_set_bitmap(g->throbber, image);
-		framebuffer_schedule(100, throbber_advance, g);
-	}
-}
-
-static void gui_window_start_throbber(struct gui_window *g)
-{
-	g->throbber_index = 0;
-	framebuffer_schedule(100, throbber_advance, g);
-}
-
-static void gui_window_stop_throbber(struct gui_window *gw)
-{
-	gw->throbber_index = -1;
-	fbtk_set_bitmap(gw->throbber, &throbber0);
-
-	fb_update_back_forward(gw);
+	update_toolbar(gw);
 }
 
 static void gui_window_remove_caret_cb(fbtk_widget_t *widget)
@@ -2153,6 +2219,9 @@ static void gui_window_place_caret(struct gui_window *g,
 				   const struct rect *clip)
 {
 	struct browser_widget_s *bwidget = fbtk_get_userpw(g->browser);
+
+	if (g != current_window || !fbtk_has_focus(g->browser))
+		return;
 
 	/* set new pos */
 	fbtk_set_caret(
@@ -2196,11 +2265,16 @@ gui_window_event(struct gui_window *gw, enum gui_window_event event)
 		break;
 
 	case GW_EVENT_START_THROBBER:
-		gui_window_start_throbber(gw);
+		set_loading(gw, true);
 		break;
 
 	case GW_EVENT_STOP_THROBBER:
-		gui_window_stop_throbber(gw);
+		set_loading(gw, false);
+		break;
+
+	case GW_EVENT_NEW_CONTENT:
+	case GW_EVENT_PAGE_INFO_CHANGE:
+		update_toolbar(gw);
 		break;
 
 	default:
@@ -2211,7 +2285,15 @@ gui_window_event(struct gui_window *gw, enum gui_window_event event)
 
 static void gui_window_set_title(struct gui_window *gw, const char *title)
 {
-	nsfb_set_parameters(fbtk_get_nsfb(gw->window), title);
+	char *copy = strdup(title);
+
+	if (copy == NULL)
+		return;
+	free(gw->title);
+	gw->title = copy;
+	if (gw == current_window)
+		show_title(gw);
+	fbtk_request_redraw(current_window->tabs);
 }
 
 static struct gui_window_table framebuffer_window_table = {
@@ -2231,6 +2313,13 @@ static struct gui_window_table framebuffer_window_table = {
 };
 
 
+static struct gui_search_table framebuffer_search_table = {
+	.status = find_status,
+	.forward_state = find_forward_state,
+	.back_state = find_back_state,
+};
+
+
 static struct gui_misc_table framebuffer_misc_table = {
 	.schedule = framebuffer_schedule,
 
@@ -2246,7 +2335,6 @@ static struct gui_misc_table framebuffer_misc_table = {
  */
 int main(int argc, char **argv)
 {
-	struct browser_window *bw;
 	char *options;
 	char *messages;
 	nsurl *url;
@@ -2258,6 +2346,7 @@ int main(int argc, char **argv)
 		.corewindow = framebuffer_core_window_table,
 		.clipboard = framebuffer_clipboard_table,
 		.fetch = framebuffer_fetch_table,
+		.search = &framebuffer_search_table,
 		.utf8 = framebuffer_utf8_table,
 		.bitmap = framebuffer_bitmap_table,
 		.layout = framebuffer_layout_table,
@@ -2315,7 +2404,9 @@ int main(int argc, char **argv)
 	if (fb_font_init() == false)
 		die("Unable to initialise the font system");
 
+	fbtk_theme_init();
 	fbtk = fbtk_init(nsfb);
+	fbtk_set_handler(fbtk, FBTK_CBT_INPUT, global_key, NULL);
 
 	fbtk_enable_oskb(fbtk);
 
@@ -2333,7 +2424,7 @@ int main(int argc, char **argv)
 	free(path);
 	if (ret == NSERROR_OK) {
 		ret = browser_window_create(
-			BW_CREATE_HISTORY, url, NULL, NULL, &bw);
+			BW_CREATE_HISTORY, url, NULL, NULL, NULL);
 		nsurl_unref(url);
 	}
 	if (ret != NSERROR_OK) {
@@ -2341,7 +2432,9 @@ int main(int argc, char **argv)
 	} else {
 		framebuffer_run();
 
-		browser_window_destroy(bw);
+		fb_local_history_destroy();
+		while (window_list != NULL)
+			browser_window_destroy(window_list->bw);
 	}
 
 	tinysurf_exit();
@@ -2378,9 +2471,12 @@ void gui_resize(fbtk_widget_t *root, int width, int height)
 	fewidth = width;
 	feheight = height;
 
+	fb_menu_hide();
+	fb_local_history_hide();
+
 	for (gw = window_list; gw != NULL; gw = gw->next) {
-		resize_normal_browser_window(gw,
-					     nsoption_int(fb_furniture_size));
+		layout_window(gw);
+		fb_refresh_window(gw);
 	}
 
 	fbtk_request_redraw(root);

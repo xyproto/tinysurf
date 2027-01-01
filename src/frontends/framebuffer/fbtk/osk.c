@@ -156,30 +156,24 @@ void fbtk_enable_oskb(fbtk_widget_t *fbtk)
 	wh = (maxy * ww) / maxx;
 
 	osk = fbtk_create_window(
-		root, 0, fbtk_get_height(root) - wh, 0, wh, 0xff202020);
+		root, 0, fbtk_get_height(root) - wh, 0, wh, fbtk_theme.bg);
 
 	for (kloop = 0; kloop < KEYCOUNT; kloop++) {
-		widget = fbtk_create_text_button(osk,
-						 (kbdbase[kloop].x * ww) / maxx,
-						 (kbdbase[kloop].y * ww) / maxx,
-						 (kbdbase[kloop].w * ww) / maxx,
-						 (kbdbase[kloop].h * ww) / maxx,
-						 FB_FRAME_COLOUR,
-						 FB_COLOUR_BLACK,
-						 osk_click,
-						 &kbdbase[kloop]);
-		fbtk_set_text(widget, kbdbase[kloop].t);
+		widget = fbtk_create_text_button(
+			osk, kbdbase[kloop].t, osk_click, &kbdbase[kloop]);
+		fbtk_set_pos_and_size(widget,
+				      (kbdbase[kloop].x * ww) / maxx,
+				      (kbdbase[kloop].y * ww) / maxx,
+				      (kbdbase[kloop].w * ww) / maxx,
+				      (kbdbase[kloop].h * ww) / maxx);
 	}
 
-	widget = fbtk_create_button(osk,
-				    fbtk_get_width(osk) - furniture_width,
-				    fbtk_get_height(osk) - furniture_width,
-				    furniture_width,
-				    furniture_width,
-				    FB_FRAME_COLOUR,
-				    &osk_image,
-				    osk_close,
-				    NULL);
+	widget = fbtk_create_button(osk, &osk_image, osk_close, NULL);
+	fbtk_set_pos_and_size(widget,
+			      fbtk_get_width(osk) - furniture_width,
+			      fbtk_get_height(osk) - furniture_width,
+			      furniture_width,
+			      furniture_width);
 }
 
 /* exported function documented in fbtk.h */

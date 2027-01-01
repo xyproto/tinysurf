@@ -68,11 +68,9 @@ static nserror fb_local_history_mouse(struct fb_corewindow *fb_cw,
 	/* technically degenerate container of */
 	lhw = (struct fb_local_history_window *)fb_cw;
 
-	local_history_mouse_action(lhw->session, mouse_state, x, y);
-
-	if (mouse_state != BROWSER_MOUSE_HOVER) {
-		fbtk_set_mapping(lhw->core.wnd, false);
-	}
+	if (local_history_mouse_action(lhw->session, mouse_state, x, y) !=
+	    NSERROR_NOT_FOUND)
+		fb_local_history_hide();
 
 	return NSERROR_OK;
 }
@@ -116,7 +114,11 @@ fb_local_history_draw(struct fb_corewindow *fb_cw, struct rect *r)
 	/* technically degenerate container of */
 	lhw = (struct fb_local_history_window *)fb_cw;
 
-	local_history_redraw(lhw->session, 0, 0, r, &ctx);
+	local_history_redraw(lhw->session,
+			     fbtk_get_absx(fb_cw->drawable) - fb_cw->scrollx,
+			     fbtk_get_absy(fb_cw->drawable) - fb_cw->scrolly,
+			     r,
+			     &ctx);
 
 	return NSERROR_OK;
 }
@@ -171,39 +173,47 @@ static nserror fb_local_history_init(fbtk_widget_t *parent,
 
 
 /* exported function documented gtk/history.h */
-nserror
-fb_local_history_present(fbtk_widget_t *parent, struct browser_window *bw)
+nserror fb_local_history_present(fbtk_widget_t *parent,
+				 int y,
+				 struct browser_window *bw)
 {
 	nserror res;
-	int prnt_width, prnt_height;
 	int width, height;
 
 	res = fb_local_history_init(parent, bw, &local_history_window);
 	if (res == NSERROR_OK) {
-
-		prnt_width = fbtk_get_width(parent);
-		prnt_height = fbtk_get_height(parent);
-
-		/* resize history widget ensureing the drawing area is
-		 * no larger than parent window
-		 */
-		res = local_history_get_size(local_history_window->session,
-					     &width,
-					     &height);
-		if (width > prnt_width) {
-			width = prnt_width;
-		}
-		if (height > prnt_height) {
-			height = prnt_height;
-		}
-		/* should update scroll area with contents */
-
-		fbtk_set_zorder(local_history_window->core.wnd, INT_MIN);
-		fbtk_set_mapping(local_history_window->core.wnd, true);
+		local_history_get_size(local_history_window->session,
+				       &width,
+				       &height);
+		fb_corewindow_show(
+			&local_history_window->core, y, width, height);
 		local_history_scroll_to_cursor(local_history_window->session);
 	}
 
 	return res;
+}
+
+
+bool fb_local_history_visible(void)
+{
+	return local_history_window != NULL &&
+	       fbtk_is_mapped(local_history_window->core.wnd);
+}
+
+bool fb_local_history_keypress(int keycode)
+{
+	struct fb_corewindow *core = &local_history_window->core;
+
+	if (keycode == NSFB_KEY_ESCAPE) {
+		fb_local_history_hide();
+		return true;
+	}
+	if (fb_corewindow_key(core, keycode)) {
+		if (keycode == NSFB_KEY_RETURN)
+			fb_local_history_hide();
+		return true;
+	}
+	return false;
 }
 
 
@@ -212,8 +222,9 @@ nserror fb_local_history_hide(void)
 {
 	nserror res = NSERROR_OK;
 
-	if (local_history_window != NULL) {
-		fbtk_set_mapping(local_history_window->core.wnd, false);
+	if (fb_local_history_visible()) {
+		fbtk_unmap(local_history_window->core.wnd);
+		fb_refresh_window(NULL);
 
 		res = local_history_set(local_history_window->session, NULL);
 	}

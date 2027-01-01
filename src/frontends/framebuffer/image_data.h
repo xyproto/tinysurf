@@ -21,22 +21,19 @@
 
 #include "framebuffer/fbtk.h"
 
-extern struct fbtk_bitmap left_arrow;
-extern struct fbtk_bitmap right_arrow;
-extern struct fbtk_bitmap reload;
-extern struct fbtk_bitmap stop_image;
-extern struct fbtk_bitmap history_image;
-
-extern struct fbtk_bitmap left_arrow_g;
-extern struct fbtk_bitmap right_arrow_g;
-extern struct fbtk_bitmap reload_g;
-extern struct fbtk_bitmap stop_image_g;
-extern struct fbtk_bitmap history_image_g;
-
-extern struct fbtk_bitmap scrolll;
-extern struct fbtk_bitmap scrollr;
-extern struct fbtk_bitmap scrollu;
-extern struct fbtk_bitmap scrolld;
+extern struct fbtk_bitmap icon_back;
+extern struct fbtk_bitmap icon_forward;
+extern struct fbtk_bitmap icon_reload;
+extern struct fbtk_bitmap icon_history;
+extern struct fbtk_bitmap icon_add;
+extern struct fbtk_bitmap icon_up;
+extern struct fbtk_bitmap icon_down;
+extern struct fbtk_bitmap icon_close;
+extern struct fbtk_bitmap icon_insecure;
+extern struct fbtk_bitmap icon_internal;
+extern struct fbtk_bitmap icon_local;
+extern struct fbtk_bitmap icon_secure;
+extern struct fbtk_bitmap icon_warning;
 
 extern struct fbtk_bitmap osk_image;
 
@@ -46,15 +43,5 @@ extern struct fbtk_bitmap caret_image;
 extern struct fbtk_bitmap menu_image;
 extern struct fbtk_bitmap move_image;
 extern struct fbtk_bitmap progress_image;
-
-extern struct fbtk_bitmap throbber0;
-extern struct fbtk_bitmap throbber1;
-extern struct fbtk_bitmap throbber2;
-extern struct fbtk_bitmap throbber3;
-extern struct fbtk_bitmap throbber4;
-extern struct fbtk_bitmap throbber5;
-extern struct fbtk_bitmap throbber6;
-extern struct fbtk_bitmap throbber7;
-extern struct fbtk_bitmap throbber8;
 
 #endif /* FB_IMAGE_DATA */

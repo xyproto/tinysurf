@@ -482,17 +482,13 @@ endif()
 
 if(TINYSURF_BUILD_SDL)
   set(SDL_IMAGES
-    left_arrow=framebuffer-icons-back right_arrow=framebuffer-icons-forward reload=framebuffer-icons-reload
-    stop_image=framebuffer-icons-stop history_image=framebuffer-icons-history
-    left_arrow_g=framebuffer-icons-back_g right_arrow_g=framebuffer-icons-forward_g reload_g=framebuffer-icons-reload_g
-    stop_image_g=framebuffer-icons-stop_g history_image_g=framebuffer-icons-history_g
-    scrolll=framebuffer-icons-scrolll scrollr=framebuffer-icons-scrollr
-    scrollu=framebuffer-icons-scrollu scrolld=framebuffer-icons-scrolld osk_image=framebuffer-icons-osk
+    icon_back=sdl-icons-back icon_forward=sdl-icons-forward icon_reload=sdl-icons-reload icon_history=sdl-icons-history
+    icon_add=sdl-icons-add icon_up=sdl-icons-up icon_down=sdl-icons-down icon_close=sdl-icons-close
+    icon_insecure=icons-16x16-actions-page-info-insecure icon_internal=icons-16x16-actions-page-info-internal
+    icon_local=icons-16x16-actions-page-info-local icon_secure=icons-16x16-actions-page-info-secure
+    icon_warning=icons-16x16-actions-page-info-warning osk_image=framebuffer-icons-osk
     pointer_image=framebuffer-pointers-default hand_image=framebuffer-pointers-point caret_image=framebuffer-pointers-caret
     menu_image=framebuffer-pointers-menu progress_image=framebuffer-pointers-progress move_image=framebuffer-pointers-move)
-  foreach(n RANGE 8)
-    list(APPEND SDL_IMAGES throbber${n}=throbber-throbber${n})
-  endforeach()
   set(SDL_IMAGE_SOURCES)
   foreach(entry IN LISTS SDL_IMAGES)
     string(REGEX MATCH "^(.*)=(.*)$" entry "${entry}")
@@ -514,9 +510,9 @@ if(TINYSURF_BUILD_SDL)
     frontends/framebuffer/clipboard.c
     frontends/framebuffer/corewindow.c
     frontends/framebuffer/fbtk/bitmap.c
+    frontends/framebuffer/fbtk/draw.c
     frontends/framebuffer/fbtk/event.c
     frontends/framebuffer/fbtk/fbtk.c
-    frontends/framebuffer/fbtk/fill.c
     frontends/framebuffer/fbtk/osk.c
     frontends/framebuffer/fbtk/scroll.c
     frontends/framebuffer/fbtk/text.c
@@ -528,6 +524,7 @@ if(TINYSURF_BUILD_SDL)
     frontends/framebuffer/framebuffer.c
     frontends/framebuffer/gui.c
     frontends/framebuffer/local_history.c
+    frontends/framebuffer/menu.c
     frontends/framebuffer/schedule.c)
   add_custom_target(tinysurf-messages DEPENDS ${TINYSURF_MESSAGES})
   add_dependencies(tinysurf-sdl testament tinysurf-messages)

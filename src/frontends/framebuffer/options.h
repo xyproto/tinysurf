@@ -34,11 +34,15 @@ NSOPTION_STRING(fb_input_glob, NULL)
 /***** toolkit options *****/
 
 /** toolkit furniture size */
-NSOPTION_INTEGER(fb_furniture_size, 18)
+NSOPTION_INTEGER(fb_furniture_size, 12)
 /** toolbar furniture size */
-NSOPTION_INTEGER(fb_toolbar_size, 30)
+NSOPTION_INTEGER(fb_toolbar_size, 36)
 /** toolbar layout */
 NSOPTION_STRING(fb_toolbar_layout, NULL)
+NSOPTION_COLOUR(fb_colour_background, 0x00271d1b)
+NSOPTION_COLOUR(fb_colour_text, 0x00f1c8c2)
+NSOPTION_COLOUR(fb_colour_field, 0x001e1614)
+NSOPTION_COLOUR(fb_colour_accent, 0x00969e1a)
 /** enable on screen keyboard */
 NSOPTION_BOOL(fb_osk, false)
 

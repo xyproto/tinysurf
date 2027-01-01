@@ -46,6 +46,7 @@ struct fb_corewindow {
 	struct fbtk_widget_s *drawable;
 
 	int scrollx, scrolly; /**< scroll offsets. */
+	int width, height;
 
 
 	/** drag status set by core */
@@ -96,6 +97,13 @@ struct fb_corewindow {
  * \return NSERROR_OK on successful initialisation otherwise error code.
  */
 nserror fb_corewindow_init(fbtk_widget_t *parent, struct fb_corewindow *fb_cw);
+
+void fb_corewindow_show(struct fb_corewindow *fb_cw,
+			int y,
+			int content_width,
+			int content_height);
+
+bool fb_corewindow_key(struct fb_corewindow *fb_cw, int keycode);
 
 
 /**

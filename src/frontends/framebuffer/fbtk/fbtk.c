@@ -286,6 +286,16 @@ int fbtk_destroy_widget(fbtk_widget_t *widget)
 
 	parent = widget->parent;
 	if (parent != NULL) {
+		fbtk_widget_t *root = fbtk_get_root_widget(widget);
+
+		if (root->u.root.prev == widget)
+			root->u.root.prev = NULL;
+		if (root->u.root.grabbed == widget)
+			root->u.root.grabbed = NULL;
+		if (root->u.root.input == widget)
+			root->u.root.input = NULL;
+		if (root->u.root.caret.owner == widget)
+			root->u.root.caret.owner = NULL;
 
 		/* unlink from siblings */
 		if (widget->prev != NULL) {
@@ -618,6 +628,12 @@ bool fbtk_get_redraw_pending(fbtk_widget_t *widget)
 	return root->redraw.needed | root->redraw.child;
 }
 
+static bool overlaps(const fbtk_widget_t *a, const fbtk_widget_t *b)
+{
+	return a->x < b->x + b->width && b->x < a->x + a->width &&
+	       a->y < b->y + b->height && b->y < a->y + a->height;
+}
+
 /** Perform a depth-first tree-walk, calling the redraw callback of the widgets
  * in turn.
  *
@@ -627,10 +643,15 @@ bool fbtk_get_redraw_pending(fbtk_widget_t *widget)
  * The tree search is optimised with a flag to indicate wether the
  * children of a node should be considered.
  */
-static int do_redraw(nsfb_t *nsfb, fbtk_widget_t *widget)
+static bool do_redraw(nsfb_t *nsfb, fbtk_widget_t *widget)
 {
 	nsfb_bbox_t plot_ctx;
 	fbtk_widget_t *cwidget; /* child widget */
+	fbtk_widget_t *above;
+	bool drawn = false;
+
+	if (!widget->mapped)
+		return false;
 
 	/* check if the widget requires redrawing */
 	if (widget->redraw.needed == true) {
@@ -639,32 +660,30 @@ static int do_redraw(nsfb_t *nsfb, fbtk_widget_t *widget)
 		plot_ctx.x1 = plot_ctx.x0 + widget->redraw.width;
 		plot_ctx.y1 = plot_ctx.y0 + widget->redraw.height;
 
-		NSLOG(fbtk,
-		      DEBUG,
-		      "clipping %p %d,%d %d,%d",
-		      widget,
-		      plot_ctx.x0,
-		      plot_ctx.y0,
-		      plot_ctx.x1,
-		      plot_ctx.y1);
-
+		widget->redraw.needed = false;
 		if (nsfb_plot_set_clip(nsfb, &plot_ctx) == true) {
 			fbtk_post_callback(widget, FBTK_CBT_REDRAW);
 		}
-		widget->redraw.needed = false;
+		drawn = true;
 	}
 
 	/* walk the widgets children if child flag is set */
 	if (widget->redraw.child) {
-		cwidget = widget->last_child;
-		while (cwidget != NULL) {
-			do_redraw(nsfb, cwidget);
-			cwidget = cwidget->prev;
+		for (cwidget = widget->last_child; cwidget != NULL;
+		     cwidget = cwidget->prev) {
+			if (!do_redraw(nsfb, cwidget))
+				continue;
+			drawn = true;
+			for (above = cwidget->prev; above != NULL;
+			     above = above->prev) {
+				if (above->mapped && overlaps(cwidget, above))
+					fbtk_request_redraw(above);
+			}
 		}
 		widget->redraw.child = false;
 	}
 
-	return 1;
+	return drawn;
 }
 
 /* exported function documented in fbtk.h */
@@ -675,7 +694,8 @@ int fbtk_redraw(fbtk_widget_t *widget)
 	/* ensure we have the root widget */
 	root = fbtk_get_root_widget(widget);
 
-	return do_redraw(root->u.root.fb, root);
+	do_redraw(root->u.root.fb, root);
+	return 1;
 }
 
 /* exported function documented in fbtk.h */
@@ -789,7 +809,28 @@ void fbtk_set_focus(fbtk_widget_t *widget)
 		fbtk_post_callback(root->u.root.input, FBTK_CBT_STRIP_FOCUS);
 	}
 
+	if (root->u.root.input != widget &&
+	    widget->type == FB_WIDGET_TYPE_ENTRY) {
+		widget->u.text.fresh = true;
+		fbtk_request_redraw(widget);
+	}
+
 	root->u.root.input = widget;
+}
+
+bool fbtk_has_focus(fbtk_widget_t *widget)
+{
+	return fbtk_get_root_widget(widget)->u.root.input == widget;
+}
+
+bool fbtk_is_mapped(fbtk_widget_t *widget)
+{
+	return widget->mapped;
+}
+
+void fbtk_unmap(fbtk_widget_t *widget)
+{
+	widget->mapped = false;
 }
 
 

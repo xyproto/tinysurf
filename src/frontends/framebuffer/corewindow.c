@@ -58,53 +58,67 @@
 /* toolkit event handlers that do generic things and call internal callbacks */
 
 
+static void scroll_to(struct fb_corewindow *fb_cw, int x, int y)
+{
+	x = max(min(x, fb_cw->width - fbtk_get_width(fb_cw->drawable)), 0);
+	y = max(min(y, fb_cw->height - fbtk_get_height(fb_cw->drawable)), 0);
+
+	if (x == fb_cw->scrollx && y == fb_cw->scrolly)
+		return;
+
+	fb_cw->scrollx = x;
+	fb_cw->scrolly = y;
+	fbtk_set_scroll_position(fb_cw->hscroll, x);
+	fbtk_set_scroll_position(fb_cw->vscroll, y);
+	fbtk_request_redraw(fb_cw->drawable);
+}
+
+static int fb_cw_scroll_event(fbtk_widget_t *widget, fbtk_callback_info *cbi)
+{
+	struct fb_corewindow *fb_cw = cbi->context;
+
+	if (cbi->type == FBTK_CBT_SCROLLY)
+		scroll_to(fb_cw, fb_cw->scrollx, cbi->y);
+	else
+		scroll_to(fb_cw, cbi->x, fb_cw->scrolly);
+	return 0;
+}
+
 static int
 fb_cw_mouse_press_event(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cbi->context;
-	browser_mouse_state state;
+	struct fb_corewindow *fb_cw = cbi->context;
+	browser_mouse_state state = BROWSER_MOUSE_PRESS_1;
 
-	/** \todo frambuffer corewindow mouse event handling needs improving */
-	if (cbi->event->type != NSFB_EVENT_KEY_UP) {
-		state = BROWSER_MOUSE_HOVER;
-	} else {
-		state = BROWSER_MOUSE_PRESS_1;
+	switch (cbi->event->value.keycode) {
+	case NSFB_KEY_MOUSE_4:
+		scroll_to(fb_cw, fb_cw->scrollx, fb_cw->scrolly - 60);
+		return 1;
+	case NSFB_KEY_MOUSE_5:
+		scroll_to(fb_cw, fb_cw->scrollx, fb_cw->scrolly + 60);
+		return 1;
+	case NSFB_KEY_MOUSE_2:
+		state = BROWSER_MOUSE_PRESS_2;
+		break;
+	default:
+		break;
 	}
 
-	fb_cw->mouse(fb_cw, state, cbi->x, cbi->y);
-
+	if (cbi->event->type == NSFB_EVENT_KEY_UP)
+		fb_cw->mouse(fb_cw,
+			     state,
+			     cbi->x + fb_cw->scrollx,
+			     cbi->y + fb_cw->scrolly);
 	return 1;
 }
 
-/*
-static bool
-fb_cw_input_event(toolkit_widget *widget, void *ctx)
-{
-	struct fb_corewindow *fb_cw = (struct fb_corewindow *)ctx;
-
-	fb_cw->key(fb_cw, keycode);
-
-	return true;
-}
-*/
-
-/**
- * handler for toolkit window redraw event
- */
 static int fb_cw_draw_event(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 {
-	struct fb_corewindow *fb_cw;
+	struct fb_corewindow *fb_cw = cbi->context;
 	nsfb_bbox_t rbox;
 	struct rect clip;
 
-	fb_cw = (struct fb_corewindow *)cbi->context;
-
-	rbox.x0 = fbtk_get_absx(widget);
-	rbox.y0 = fbtk_get_absy(widget);
-
-	rbox.x1 = rbox.x0 + fbtk_get_width(widget);
-	rbox.y1 = rbox.y0 + fbtk_get_height(widget);
-
+	fbtk_get_bbox(widget, &rbox);
 	nsfb_claim(fbtk_get_nsfb(widget), &rbox);
 
 	clip.x0 = fb_cw->scrollx;
@@ -119,50 +133,41 @@ static int fb_cw_draw_event(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 	return 0;
 }
 
-
-/**
- * callback from core to request a redraw
- */
 static nserror fb_cw_invalidate(struct core_window *cw, const struct rect *r)
 {
-	/*	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cw;
-
-		toolkit_widget_queue_draw_area(fb_cw->widget,
-					       r->x0, r->y0,
-					       r->x1 - r->x0, r->y1 - r->y0);
-	*/
+	fbtk_request_redraw(((struct fb_corewindow *)cw)->drawable);
 	return NSERROR_OK;
 }
-
 
 static nserror fb_cw_update_size(struct core_window *cw, int width, int height)
 {
-	/*	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cw;
+	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cw;
 
-		toolkit_widget_set_size_request(FB_WIDGET(fb_cw->drawing_area),
-					    width, height);
-	*/
+	fb_cw->width = width;
+	fb_cw->height = height;
+	fbtk_set_scroll_parameters(
+		fb_cw->hscroll, 0, width, fbtk_get_width(fb_cw->drawable), 60);
+	fbtk_set_scroll_parameters(fb_cw->vscroll,
+				   0,
+				   height,
+				   fbtk_get_height(fb_cw->drawable),
+				   60);
 	return NSERROR_OK;
 }
-
 
 static nserror fb_cw_set_scroll(struct core_window *cw, int x, int y)
 {
-	/*	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cw;
-
-		toolkit_scroll_widget(fb_cw->widget, r);
-	*/
+	scroll_to((struct fb_corewindow *)cw, x, y);
 	return NSERROR_OK;
 }
 
-
 static nserror fb_cw_get_scroll(const struct core_window *cw, int *x, int *y)
 {
-	/*	struct fb_corewindow *fb_cw = (struct fb_corewindow *)cw;
+	const struct fb_corewindow *fb_cw = (const struct fb_corewindow *)cw;
 
-		toolkit_scroll_widget(fb_cw->widget, r);
-	*/
-	return NSERROR_NOT_IMPLEMENTED;
+	*x = fb_cw->scrollx;
+	*y = fb_cw->scrolly;
+	return NSERROR_OK;
 }
 
 
@@ -201,70 +206,64 @@ struct core_window_table *framebuffer_core_window_table = &fb_cw_cb_table;
 /* exported function documented fb/corewindow.h */
 nserror fb_corewindow_init(fbtk_widget_t *parent, struct fb_corewindow *fb_cw)
 {
-	int furniture_width;
-
-	furniture_width = nsoption_int(fb_furniture_size);
-
-	/* setup the core window callback table */
 	fb_cw->drag_status = CORE_WINDOW_DRAG_NONE;
-
-	/* container window */
-	fb_cw->wnd = fbtk_create_window(parent, 0, 0, 0, 0, 0);
-
-	fb_cw->drawable = fbtk_create_user(
-		fb_cw->wnd, 0, 0, -furniture_width, -furniture_width, fb_cw);
+	fb_cw->wnd = fbtk_create_window(parent, 0, 0, 0, 0, fbtk_theme.bg);
+	fb_cw->drawable = fbtk_create_user(fb_cw->wnd, 0, 0, 0, 0, fb_cw);
+	fb_cw->hscroll = fbtk_create_scroll(
+		fb_cw->wnd, false, fb_cw_scroll_event, fb_cw);
+	fb_cw->vscroll = fbtk_create_scroll(
+		fb_cw->wnd, true, fb_cw_scroll_event, fb_cw);
 
 	fbtk_set_handler(
 		fb_cw->drawable, FBTK_CBT_REDRAW, fb_cw_draw_event, fb_cw);
-
 	fbtk_set_handler(fb_cw->drawable,
 			 FBTK_CBT_CLICK,
 			 fb_cw_mouse_press_event,
 			 fb_cw);
-	/*
-		fbtk_set_handler(fb_cw->drawable,
-				 FBTK_CBT_INPUT,
-				 fb_cw_input_event,
-				 fb_cw);
-
-		fbtk_set_handler(fb_cw->drawable,
-				 FBTK_CBT_POINTERMOVE,
-				 fb_cw_move_event,
-				 fb_cw);
-	*/
-
-	/* create horizontal scrollbar */
-	fb_cw->hscroll = fbtk_create_hscroll(
-		fb_cw->wnd,
-		0,
-		fbtk_get_height(fb_cw->wnd) - furniture_width,
-		fbtk_get_width(fb_cw->wnd) - furniture_width,
-		furniture_width,
-		FB_SCROLL_COLOUR,
-		FB_FRAME_COLOUR,
-		NULL,
-		NULL);
-
-	fb_cw->vscroll = fbtk_create_vscroll(
-		fb_cw->wnd,
-		fbtk_get_width(fb_cw->wnd) - furniture_width,
-		0,
-		furniture_width,
-		fbtk_get_height(fb_cw->wnd) - furniture_width,
-		FB_SCROLL_COLOUR,
-		FB_FRAME_COLOUR,
-		NULL,
-		NULL);
-
-	fbtk_create_fill(fb_cw->wnd,
-			 fbtk_get_width(fb_cw->wnd) - furniture_width,
-			 fbtk_get_height(fb_cw->wnd) - furniture_width,
-			 furniture_width,
-			 furniture_width,
-			 FB_FRAME_COLOUR);
-
-
 	return NSERROR_OK;
+}
+
+void fb_corewindow_show(struct fb_corewindow *fb_cw,
+			int y,
+			int content_width,
+			int content_height)
+{
+	int size = nsoption_int(fb_furniture_size);
+	int width, height;
+
+	fbtk_set_pos_and_size(fb_cw->wnd, 0, y, 0, 0);
+	width = max(fbtk_get_width(fb_cw->wnd) - size, 1);
+	height = max(fbtk_get_height(fb_cw->wnd) - size, 1);
+	fbtk_set_pos_and_size(fb_cw->drawable, 0, 0, width, height);
+	fbtk_set_pos_and_size(fb_cw->hscroll, 0, height, width, size);
+	fbtk_set_pos_and_size(fb_cw->vscroll, width, 0, size, height);
+	fb_cw_update_size((struct core_window *)fb_cw,
+			  content_width,
+			  content_height);
+	scroll_to(fb_cw, fb_cw->scrollx, fb_cw->scrolly);
+	fbtk_set_zorder(fb_cw->wnd, INT_MIN);
+	fbtk_set_mapping(fb_cw->wnd, true);
+}
+
+bool fb_corewindow_key(struct fb_corewindow *fb_cw, int keycode)
+{
+	static const struct {
+		int keycode;
+		uint32_t nskey;
+	} keys[] = {
+		{NSFB_KEY_LEFT, NS_KEY_LEFT},
+		{NSFB_KEY_RIGHT, NS_KEY_RIGHT},
+		{NSFB_KEY_UP, NS_KEY_UP},
+		{NSFB_KEY_DOWN, NS_KEY_DOWN},
+		{NSFB_KEY_RETURN, NS_KEY_CR},
+	};
+	size_t i;
+
+	for (i = 0; i < NOF_ELEMENTS(keys); i++) {
+		if (keys[i].keycode == keycode)
+			return fb_cw->key(fb_cw, keys[i].nskey) == NSERROR_OK;
+	}
+	return false;
 }
 
 /* exported interface documented in fb/corewindow.h */

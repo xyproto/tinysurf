@@ -25,8 +25,8 @@ enum fbtk_widgettype_e {
 	FB_WIDGET_TYPE_ROOT = 0,
 	FB_WIDGET_TYPE_WINDOW,
 	FB_WIDGET_TYPE_BITMAP,
-	FB_WIDGET_TYPE_FILL,
 	FB_WIDGET_TYPE_TEXT,
+	FB_WIDGET_TYPE_ENTRY,
 	FB_WIDGET_TYPE_HSCROLL,
 	FB_WIDGET_TYPE_VSCROLL,
 	FB_WIDGET_TYPE_USER,
@@ -128,6 +128,7 @@ struct fbtk_widget_s {
 
 	/* flags */
 	bool mapped; /**< The widget is mapped/visible . */
+	bool hover;
 
 	/* Generic properties */
 	int x;
@@ -178,18 +179,24 @@ struct fbtk_widget_s {
 		/* bitmap */
 		struct {
 			struct fbtk_bitmap *bitmap;
+			bool enabled;
+			fbtk_callback click;
 		} bitmap;
 
 		/* text */
 		struct {
 			char *text;
-			bool outline;
+			const char *placeholder;
+			struct fbtk_bitmap *icon;
 			fbtk_enter_t enter;
+			fbtk_enter_t changed;
 			void *pw;
-			int idx; /* caret pos in text */
-			int len; /* text length */
-			int width; /* text width in px */
-			int idx_offset; /* caret pos in pixels */
+			int len;
+			int idx;
+			int anchor;
+			int scroll;
+			bool fresh;
+			bool dragging;
 		} text;
 
 		/* application driven widget */
@@ -205,9 +212,7 @@ struct fbtk_widget_s {
 			int position; /* position of bar */
 			int drag; /* offset to start of drag */
 			int drag_position; /* indicator bar pos at drag start */
-			struct fbtk_widget_s *btnul; /* scroll button up/left */
-			struct fbtk_widget_s
-				*btndr; /* scroll button down/right*/
+			bool dragging;
 		} scroll;
 
 	} u;

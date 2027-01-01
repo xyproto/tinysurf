@@ -57,6 +57,8 @@ static const struct {
 	{SDLK_PAGEUP, NSFB_KEY_PAGEUP},
 	{SDLK_PAGEDOWN, NSFB_KEY_PAGEDOWN},
 	{SDLK_F5, NSFB_KEY_F5},
+	{SDLK_F6, NSFB_KEY_F6},
+	{SDLK_F11, NSFB_KEY_F11},
 	{SDLK_RSHIFT, NSFB_KEY_RSHIFT},
 	{SDLK_LSHIFT, NSFB_KEY_LSHIFT},
 	{SDLK_RCTRL, NSFB_KEY_RCTRL},
@@ -224,7 +226,8 @@ static void push_keyboard(struct sdl_priv *priv, const SDL_KeyboardEvent *key)
 			return;
 		}
 	}
-	if ((key->mod & SDL_KMOD_CTRL) && key->key >= 32 && key->key < 127)
+	if ((key->mod & (SDL_KMOD_CTRL | SDL_KMOD_LALT)) && key->key >= 32 &&
+	    key->key < 127)
 		push_key(priv, type, (int)key->key);
 }
 

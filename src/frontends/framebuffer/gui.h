@@ -20,6 +20,8 @@
 #define TINYSURF_FB_GUI_H
 
 
+#include <stdbool.h>
+
 struct fbtk_widget_s;
 
 typedef struct fb_cursor_s fb_cursor_t;
@@ -31,22 +33,30 @@ struct gui_window {
 	struct browser_window *bw;
 
 	struct fbtk_widget_s *window;
+	struct fbtk_widget_s *toolbar;
 	struct fbtk_widget_s *back;
 	struct fbtk_widget_s *forward;
-	struct fbtk_widget_s *history;
-	struct fbtk_widget_s *stop;
 	struct fbtk_widget_s *reload;
-	struct fbtk_widget_s *close;
+	struct fbtk_widget_s *history;
+	struct fbtk_widget_s *menu;
+	struct fbtk_widget_s *osk;
 	struct fbtk_widget_s *url;
+	struct fbtk_widget_s *tabs;
+	struct fbtk_widget_s *find;
+	struct fbtk_widget_s *find_text;
+	struct fbtk_widget_s *find_prev;
+	struct fbtk_widget_s *find_next;
+	struct fbtk_widget_s *find_close;
 	struct fbtk_widget_s *status;
-	struct fbtk_widget_s *throbber;
 	struct fbtk_widget_s *hscroll;
 	struct fbtk_widget_s *vscroll;
 	struct fbtk_widget_s *browser;
-	struct fbtk_widget_s *toolbar;
-	struct fbtk_widget_s *bottom_right;
 
-	int throbber_index;
+	char *title;
+	char *status_text;
+	char *idle_status;
+	bool loading;
+	bool finding;
 
 	struct gui_window *next;
 	struct gui_window *prev;
@@ -54,6 +64,8 @@ struct gui_window {
 
 
 extern struct gui_window *window_list;
+
+void fb_refresh_window(struct gui_window *gw);
 
 void gui_resize(struct fbtk_widget_s *root, int width, int height);
 

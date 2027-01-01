@@ -36,9 +36,46 @@
 
 #include "framebuffer/gui.h"
 #include "framebuffer/fbtk.h"
+#include "framebuffer/framebuffer.h"
 #include "framebuffer/image_data.h"
 
 #include "widget.h"
+
+static int modifiers;
+
+static void track_modifiers(const nsfb_event_t *event)
+{
+	int flag;
+
+	switch (event->value.keycode) {
+	case NSFB_KEY_LSHIFT:
+		flag = FBTK_MOD_LSHIFT;
+		break;
+	case NSFB_KEY_RSHIFT:
+		flag = FBTK_MOD_RSHIFT;
+		break;
+	case NSFB_KEY_LCTRL:
+		flag = FBTK_MOD_LCTRL;
+		break;
+	case NSFB_KEY_RCTRL:
+		flag = FBTK_MOD_RCTRL;
+		break;
+	case NSFB_KEY_LALT:
+		flag = FBTK_MOD_ALT;
+		break;
+	default:
+		return;
+	}
+	if (event->type == NSFB_EVENT_KEY_DOWN)
+		modifiers |= flag;
+	else
+		modifiers &= ~flag;
+}
+
+int fbtk_modifiers(void)
+{
+	return modifiers;
+}
 
 /* exported function documented in fbtk.h */
 void fbtk_input(fbtk_widget_t *root, nsfb_event_t *event)
@@ -46,6 +83,10 @@ void fbtk_input(fbtk_widget_t *root, nsfb_event_t *event)
 	fbtk_widget_t *input;
 
 	root = fbtk_get_root_widget(root);
+
+	track_modifiers(event);
+	if (fbtk_post_callback(root, FBTK_CBT_INPUT, event) != 0)
+		return;
 
 	/* obtain widget with input focus */
 	input = root->u.root.input;
@@ -70,12 +111,16 @@ void fbtk_click(fbtk_widget_t *widget, nsfb_event_t *event)
 
 	nsfb_cursor_loc_get(root->u.root.fb, &cloc);
 
-	clicked = fbtk_get_widget_at(root, cloc.x0, cloc.y0);
+	clicked = root->u.root.grabbed;
+	if (clicked == NULL)
+		clicked = fbtk_get_widget_at(root, cloc.x0, cloc.y0);
 
 	if (clicked == NULL)
 		return;
 
-	if (fbtk_get_handler(clicked, FBTK_CBT_INPUT) != NULL) {
+	if (clicked != root && event->type == NSFB_EVENT_KEY_DOWN &&
+	    event->value.keycode <= NSFB_KEY_MOUSE_3 &&
+	    fbtk_get_handler(clicked, FBTK_CBT_INPUT) != NULL) {
 		fbtk_set_focus(clicked);
 	}
 
@@ -153,6 +198,9 @@ void fbtk_warp_pointer(fbtk_widget_t *widget, int x, int y, bool relative)
 			fbtk_post_callback(root->u.root.prev,
 					   FBTK_CBT_POINTERLEAVE);
 			root->u.root.prev = moved;
+			if (fbtk_get_handler(moved, FBTK_CBT_POINTERENTER) ==
+			    NULL)
+				framebuffer_set_cursor(&pointer_image);
 			fbtk_post_callback(root->u.root.prev,
 					   FBTK_CBT_POINTERENTER);
 		}

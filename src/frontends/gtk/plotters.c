@@ -27,10 +27,10 @@
 
 #include <math.h>
 #include <assert.h>
-#include <gdk/gdk.h>
 #include <gtk/gtk.h>
 
 #include "utils/log.h"
+#include "utils/utils.h"
 #include "tinysurf/plotters.h"
 #include "utils/nsoption.h"
 
@@ -428,7 +428,7 @@ static nserror nsgtk_plot_path(const struct redraw_context *ctx,
 			       const float transform[6])
 {
 	unsigned int i;
-	cairo_matrix_t old_ctm, n_ctm;
+	cairo_matrix_t old_ctm, path_ctm;
 
 	if (n == 0)
 		return NSERROR_OK;
@@ -451,15 +451,15 @@ static nserror nsgtk_plot_path(const struct redraw_context *ctx,
 	nsgtk_set_line_width(pstyle->stroke_width);
 	nsgtk_set_solid();
 
-	/* Load new CTM */
-	n_ctm.xx = transform[0];
-	n_ctm.yx = transform[1];
-	n_ctm.xy = transform[2];
-	n_ctm.yy = transform[3];
-	n_ctm.x0 = transform[4] + old_ctm.x0;
-	n_ctm.y0 = transform[5] + old_ctm.y0;
-
-	cairo_set_matrix(current_cr, &n_ctm);
+	cairo_matrix_init(&path_ctm,
+			  transform[0],
+			  transform[1],
+			  transform[2],
+			  transform[3],
+			  transform[4],
+			  transform[5]);
+	cairo_transform(current_cr, &path_ctm);
+	cairo_new_path(current_cr);
 
 	/* Construct path */
 	for (i = 0; i < n;) {
@@ -485,6 +485,7 @@ static nserror nsgtk_plot_path(const struct redraw_context *ctx,
 			NSLOG(tinysurf, INFO, "bad path command %f", p[i]);
 			/* Reset matrix for safety */
 			cairo_set_matrix(current_cr, &old_ctm);
+			cairo_new_path(current_cr);
 			return NSERROR_INVALID;
 		}
 	}
@@ -556,7 +557,9 @@ static nserror nsgtk_plot_bitmap(const struct redraw_context *ctx,
 {
 	bool repeat_x = (flags & BITMAPF_REPEAT_X);
 	bool repeat_y = (flags & BITMAPF_REPEAT_Y);
-	GdkRectangle cliprect_bitmap;
+	GdkRectangle area;
+	cairo_matrix_t to_image;
+	cairo_extend_t extend = CAIRO_EXTEND_NONE;
 	cairo_surface_t *img_surface;
 	int img_width, img_height;
 
@@ -566,87 +569,45 @@ static nserror nsgtk_plot_bitmap(const struct redraw_context *ctx,
 		return NSERROR_OK;
 	}
 
-	/* Copy the clip rectangle into bitmap plot clip rectangle */
-	cliprect_bitmap = cliprect;
-
-	/* Constrain bitmap plot rectangle for any lack of tiling */
+	/* Limit the plot to the image in the directions without tiling */
+	area = cliprect;
 	if (!repeat_x) {
-		if (cliprect_bitmap.width > width) {
-			cliprect_bitmap.width = width;
-		}
-		if (cliprect_bitmap.x < x) {
-			cliprect_bitmap.x = x;
-			cliprect_bitmap.width -= x - cliprect_bitmap.x;
-		}
+		int x1 = min(area.x + area.width, x + width);
+		area.x = max(area.x, x);
+		area.width = x1 - area.x;
 	}
 	if (!repeat_y) {
-		if (cliprect_bitmap.height > height) {
-			cliprect_bitmap.height = height;
-		}
-		if (cliprect_bitmap.y < y) {
-			cliprect_bitmap.y = y;
-			cliprect_bitmap.height -= y - cliprect_bitmap.y;
-		}
+		int y1 = min(area.y + area.height, y + height);
+		area.y = max(area.y, y);
+		area.height = y1 - area.y;
 	}
-
-	/* Bail early if we can */
-	if (cliprect_bitmap.width <= 0 || cliprect_bitmap.height <= 0) {
-		/* Nothing to plot */
+	if (area.width <= 0 || area.height <= 0) {
 		return NSERROR_OK;
 	}
 
-	/* Get the image's surface and intrinsic dimensions */
 	img_surface = bitmap->surface;
 	img_width = cairo_image_surface_get_width(img_surface);
 	img_height = cairo_image_surface_get_height(img_surface);
-
-	/* Set the source surface */
-	if ((img_width == width) && (img_height == height)) {
-		/* Non-scaled rendering */
-		cairo_set_source_surface(current_cr, img_surface, x, y);
-
-		/* Enable tiling if we're repeating */
-		if (repeat_x || repeat_y) {
-			cairo_pattern_set_extend(cairo_get_source(current_cr),
-						 CAIRO_EXTEND_REPEAT);
-		}
-
-		/* Render the bitmap */
-		cairo_rectangle(current_cr,
-				cliprect_bitmap.x,
-				cliprect_bitmap.y,
-				cliprect_bitmap.width,
-				cliprect_bitmap.height);
-		cairo_fill(current_cr);
-	} else {
-		/* Scaled rendering */
-		double scale_x = (double)width / img_width;
-		double scale_y = (double)height / img_height;
-
-		/* Save cairo rendering context state before scaling */
-		cairo_save(current_cr);
-		cairo_scale(current_cr, scale_x, scale_y);
-
-		cairo_set_source_surface(
-			current_cr, img_surface, x / scale_x, y / scale_y);
-
-		/* Enable tiling if we're repeating */
-		if (repeat_x || repeat_y) {
-			cairo_pattern_set_extend(cairo_get_source(current_cr),
-						 CAIRO_EXTEND_REPEAT);
-		}
-
-		/* Render the bitmap */
-		cairo_rectangle(current_cr,
-				cliprect_bitmap.x / scale_x,
-				cliprect_bitmap.y / scale_y,
-				cliprect_bitmap.width / scale_x,
-				cliprect_bitmap.height / scale_y);
-		cairo_fill(current_cr);
-
-		/* Restore pre-scaling cairo rendering state */
-		cairo_restore(current_cr);
+	if (img_width <= 0 || img_height <= 0) {
+		return NSERROR_OK;
 	}
+
+	if (repeat_x || repeat_y) {
+		extend = CAIRO_EXTEND_REPEAT;
+	} else if (img_width != width || img_height != height) {
+		/* Keeps the edges of scaled images from fading out */
+		extend = CAIRO_EXTEND_PAD;
+	}
+
+	cairo_set_source_surface(current_cr, img_surface, 0, 0);
+	cairo_matrix_init_scale(&to_image,
+				(double)img_width / width,
+				(double)img_height / height);
+	cairo_matrix_translate(&to_image, -x, -y);
+	cairo_pattern_set_matrix(cairo_get_source(current_cr), &to_image);
+	cairo_pattern_set_extend(cairo_get_source(current_cr), extend);
+	cairo_rectangle(current_cr, area.x, area.y, area.width, area.height);
+	cairo_fill(current_cr);
 
 	return NSERROR_OK;
 }

@@ -149,18 +149,17 @@ Configuring
     b - Move back in history
     l - Display the local history
     f - Move forward in history
-    s - stop fetching content
-    r - refresh content
+    r - refresh content, or stop fetching it
     u - url bar expands to fit remaining space
-    t - throbber/activity indicator
-    c - close the current window
+    m - main menu
+    k - on screen keyboard
     q - Disable The toolbar altogether
 
     If the option contains only the q specifier the toolbar is
     disabled altogether (this was previously the empty string but that
     was difficult to configure correctly).
 
-    The default layout is "blfsrutc" there should be no more than a
+    The default layout is "bfrlum" there should be no more than a
     single url bar entry.
 
   fb_osk
