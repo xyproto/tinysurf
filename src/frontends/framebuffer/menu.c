@@ -129,8 +129,10 @@ static int menu_redraw(fbtk_widget_t *widget, fbtk_callback_info *cbi)
 		nsfb_plot_rectangle_fill(nsfb, &r, bg);
 		r.x0 += MARGIN - 2;
 		r.x1 -= MARGIN - 2;
-		fbtk_draw_label(
-			&r, item->label, item->enabled ? fbtk_theme.fg : dim, bg);
+		fbtk_draw_label(&r,
+				item->label,
+				item->enabled ? fbtk_theme.fg : dim,
+				bg);
 		if (item->shortcut != NULL) {
 			size_t len = strlen(item->shortcut);
 			fbtk_draw_text(&r,
@@ -218,8 +220,7 @@ void fb_menu_show(struct gui_window *gw, int x, int y)
 						strlen(items[i].shortcut)) +
 					2 * MARGIN);
 	}
-	row = min(row,
-		  (height - 4 - separators * GAP) / (count - separators));
+	row = min(row, (height - 4 - separators * GAP) / (count - separators));
 	row = max(row, fbtk_theme.font_size + 1);
 
 	for (i = 0; i < count; i++) {

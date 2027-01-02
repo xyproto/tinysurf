@@ -1017,6 +1017,8 @@ static css_error css_select_style__get_named_cousin(css_select_state *state,
 }
 
 
+#define MAX_SHARE_CANDIDATES 64
+
 /**
  * Get node_data for any node that we can reuse the style for.
  *
@@ -1035,6 +1037,7 @@ static css_error css_select_style__get_sharable_node_data(
 {
 	css_error error;
 	enum share_candidate_type type = CANDIDATE_SIBLING;
+	int candidates = 0;
 
 	*sharable_node_data = NULL;
 
@@ -1062,7 +1065,7 @@ static css_error css_select_style__get_sharable_node_data(
 		return CSS_OK;
 	}
 
-	while (true) {
+	while (candidates++ < MAX_SHARE_CANDIDATES) {
 		void *share_candidate_node;
 
 		/* Get previous sibling with same element name */

@@ -17,6 +17,8 @@
 #include "utils/utils.h"
 #include "utils/string.h"
 
+#define MAX_TREE_DEPTH 512
+
 static bool is_form_associated(element_type type);
 
 /**
@@ -447,7 +449,8 @@ uint32_t element_in_scope(hubbub_treebuilder *treebuilder,
 {
 	uint32_t node;
 
-	if (treebuilder->context.element_stack == NULL)
+	if (treebuilder->context.element_stack == NULL ||
+	    !treebuilder->context.opened[type])
 		return 0;
 
 	assert((signed)treebuilder->context.current_node >= 0);
@@ -476,6 +479,34 @@ uint32_t element_in_scope(hubbub_treebuilder *treebuilder,
 	}
 
 	return 0;
+}
+
+static hubbub_error
+append_element(hubbub_treebuilder *treebuilder, void *node, void **appended)
+{
+	const hubbub_tree_handler *handler = treebuilder->tree_handler;
+	uint32_t depth = treebuilder->context.current_node;
+	void *current = treebuilder->context.element_stack[depth].node;
+	void *parent = NULL;
+	hubbub_error error;
+
+	if (depth >= MAX_TREE_DEPTH) {
+		error = handler->get_parent(
+			handler->ctx, current, true, &parent);
+		if (error != HUBBUB_OK) {
+			return error;
+		}
+	}
+
+	error = handler->append_child(handler->ctx,
+				      parent != NULL ? parent : current,
+				      node,
+				      appended);
+	if (parent != NULL) {
+		handler->unref_node(handler->ctx, parent);
+	}
+
+	return error;
 }
 
 /**
@@ -536,14 +567,7 @@ hubbub_error reconstruct_active_formatting_list(hubbub_treebuilder *treebuilder)
 							     clone,
 							     &appended);
 		} else {
-			error = treebuilder->tree_handler->append_child(
-				treebuilder->tree_handler->ctx,
-				treebuilder->context
-					.element_stack[treebuilder->context
-							       .current_node]
-					.node,
-				clone,
-				&appended);
+			error = append_element(treebuilder, clone, &appended);
 		}
 
 		/* No longer interested in clone */
@@ -713,14 +737,7 @@ hubbub_error insert_element(hubbub_treebuilder *treebuilder,
 						     node,
 						     &appended);
 	} else {
-		error = treebuilder->tree_handler->append_child(
-			treebuilder->tree_handler->ctx,
-			treebuilder->context
-				.element_stack[treebuilder->context
-						       .current_node]
-				.node,
-			node,
-			&appended);
+		error = append_element(treebuilder, node, &appended);
 	}
 
 	/* No longer interested in node */
@@ -1018,6 +1035,7 @@ hubbub_error element_stack_push(hubbub_treebuilder *treebuilder,
 
 	treebuilder->context.element_stack[slot].ns = ns;
 	treebuilder->context.element_stack[slot].type = type;
+	treebuilder->context.opened[type] = true;
 	treebuilder->context.element_stack[slot].name = NULL;
 	treebuilder->context.element_stack[slot].node = node;
 	treebuilder->context.element_stack[slot].tainted = false;

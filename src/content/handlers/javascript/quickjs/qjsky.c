@@ -19,6 +19,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <ctype.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -1692,7 +1693,10 @@ qjsky_event_dispatch(dom_event *evt, jsthread *thread, bool capture_listener)
 	type = qjsky_string(ctx, name);
 	if (!JS_IsException(node) && !JS_IsException(event) &&
 	    !JS_IsException(type)) {
-		bool at_document = qjsky_is_document(thread, (dom_node *)targ);
+		bool at_document = qjsky_is_document(thread,
+						     (dom_node *)targ) &&
+				   !dom_string_isequal(name,
+						       corestring_dom_load);
 		if (at_document && capture_listener) {
 			qjsky_run_listeners(ctx,
 					    thread->global,
@@ -4584,6 +4588,135 @@ static JSValue qjsky_native_utf8_encode(JSContext *ctx,
 	return ret;
 }
 
+static bool qjsky_import_word_char(unsigned char c)
+{
+	return isalnum(c) || c == '_' || c == '$' || c >= 0x80;
+}
+
+static size_t qjsky_import_skip_comment(const char *s, size_t len, size_t pos)
+{
+	const char *end;
+
+	if (pos + 1 >= len || s[pos] != '/') {
+		return pos;
+	}
+	if (s[pos + 1] == '/') {
+		end = memchr(s + pos, '\n', len - pos);
+		return end == NULL ? len : (size_t)(end - s);
+	}
+	if (s[pos + 1] == '*') {
+		pos += 2;
+		while (pos < len &&
+		       (end = memchr(s + pos, '*', len - pos)) != NULL) {
+			pos = (size_t)(end - s) + 1;
+			if (pos < len && s[pos] == '/') {
+				return pos + 1;
+			}
+		}
+		return len;
+	}
+	return pos;
+}
+
+static size_t qjsky_scan_import_clause(JSContext *ctx,
+				       const char *s,
+				       size_t len,
+				       size_t pos,
+				       JSValueConst specs,
+				       uint32_t *count)
+{
+	bool source = false;
+
+	while (pos < len) {
+		unsigned char c = (unsigned char)s[pos];
+
+		if (qjsky_import_word_char(c)) {
+			size_t start = pos;
+			while (pos < len &&
+			       qjsky_import_word_char((unsigned char)s[pos])) {
+				pos++;
+			}
+			source = (pos - start == 4 &&
+				  memcmp(s + start, "from", 4) == 0) ||
+				 (pos - start == 6 &&
+				  memcmp(s + start, "import", 6) == 0);
+		} else if (isspace(c)) {
+			pos++;
+		} else if (c == '{' || c == '}' || c == '*' || c == ',') {
+			source = false;
+			pos++;
+		} else if (c == '/') {
+			size_t next = qjsky_import_skip_comment(s, len, pos);
+			if (next == pos) {
+				return pos;
+			}
+			pos = next;
+		} else if ((c == '"' || c == '\'') && source) {
+			size_t end = pos + 1;
+			while (end < len && s[end] != (char)c &&
+			       s[end] != '\n') {
+				end++;
+			}
+			if (end < len && s[end] == (char)c && end > pos + 1) {
+				JS_SetPropertyUint32(
+					ctx,
+					specs,
+					(*count)++,
+					JS_NewStringLen(ctx,
+							s + pos + 1,
+							end - pos - 1));
+				return end + 1;
+			}
+			return pos + 1;
+		} else {
+			return pos;
+		}
+	}
+	return pos;
+}
+
+static JSValue qjsky_native_scan_imports(JSContext *ctx,
+					 JSValueConst this_val,
+					 int argc,
+					 JSValueConst *argv)
+{
+	JSValue specs;
+	const char *s;
+	size_t len;
+	size_t pos = 0;
+	uint32_t count = 0;
+
+	s = JS_ToCStringLen(ctx, &len, argv[0]);
+	if (s == NULL) {
+		return JS_EXCEPTION;
+	}
+	specs = JS_NewArray(ctx);
+
+	while (pos + 6 < len) {
+		if ((s[pos] != 'i' || memcmp(s + pos, "import", 6) != 0) &&
+		    (s[pos] != 'e' || memcmp(s + pos, "export", 6) != 0)) {
+			pos++;
+			continue;
+		}
+		if ((pos > 0 &&
+		     (s[pos - 1] == '.' ||
+		      qjsky_import_word_char((unsigned char)s[pos - 1]))) ||
+		    qjsky_import_word_char((unsigned char)s[pos + 6])) {
+			pos += 6;
+			continue;
+		}
+		pos = qjsky_scan_import_clause(ctx,
+					       s,
+					       len,
+					       s[pos] == 'i' ? pos : pos + 6,
+					       specs,
+					       &count);
+	}
+
+	JS_FreeCString(ctx, s);
+	return specs;
+}
+
 static JSValue qjsky_native_utf8_decode(JSContext *ctx,
 					JSValueConst this_val,
 					int argc,
@@ -5407,6 +5540,7 @@ static JSValue qjsky_native_object(JSContext *ctx)
 		{"resolve", qjsky_native_resolve, 2},
 		{"utf8Encode", qjsky_native_utf8_encode, 1},
 		{"utf8Decode", qjsky_native_utf8_decode, 1},
+		{"scanImports", qjsky_native_scan_imports, 1},
 		{"origin", qjsky_native_origin, 1},
 		{"readyState", qjsky_native_ready_state, 0},
 		{"queueReactions", qjsky_native_queue_reactions, 0},

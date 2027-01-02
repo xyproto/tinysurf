@@ -1376,102 +1376,133 @@ static nserror default_mouse_action(html_content *html,
 }
 
 
-/**
- * handle non dragging mouse actions
- */
-static nserror mouse_action_drag_none(html_content *html,
-				      struct browser_window *bw,
-				      browser_mouse_state mouse,
-				      int x,
-				      int y)
+static nserror mouse_action_fire_button(html_content *html,
+					struct browser_window *bw,
+					browser_mouse_state mouse,
+					int x,
+					int y,
+					struct mouse_action_state *mas,
+					bool *actionable)
 {
+	struct box *layout = html->layout;
+	struct mouse_action_state now;
 	nserror res;
-	struct content *c = (struct content *)html;
-	union content_msg_data msg_data;
-	lwc_string *path;
 
-	struct mouse_action_state mas;
+	*actionable = true;
 
-	res = get_mouse_action_node(html, x, y, &mas);
+	/* Embedded documents dispatch their own events after forwarding. */
+	if (mas->iframe != NULL || mas->html_object.box != NULL) {
+		return NSERROR_OK;
+	}
+
+	if (mouse & BROWSER_MOUSE_PRESS_1) {
+		fire_dom_mouse_event(
+			corestring_dom_mousedown, mas->node, bw, x, y, 0);
+	} else if (mouse & BROWSER_MOUSE_CLICK_1) {
+		fire_dom_mouse_event(
+			corestring_dom_mouseup, mas->node, bw, x, y, 0);
+	}
+
+	if (html->layout == layout) {
+		return NSERROR_OK;
+	}
+
+	*actionable = false;
+	if (html->layout == NULL) {
+		return NSERROR_OK;
+	}
+
+	res = get_mouse_action_node(html, x, y, &now);
 	if (res != NSERROR_OK) {
 		return res;
 	}
 
-	/* Embedded documents dispatch their own events after forwarding. */
-	if (mas.iframe == NULL && mas.html_object.box == NULL) {
-		if (mouse & BROWSER_MOUSE_PRESS_1) {
-			fire_dom_mouse_event(corestring_dom_mousedown,
-					     mas.node,
-					     bw,
-					     x,
-					     y,
-					     0);
-		} else if (mouse & BROWSER_MOUSE_CLICK_1) {
-			fire_dom_mouse_event(
-				corestring_dom_mouseup, mas.node, bw, x, y, 0);
-		}
+	if (now.node == mas->node ||
+	    (mas->gadget.control != NULL &&
+	     now.gadget.control == mas->gadget.control)) {
+		*mas = now;
+		*actionable = true;
+	} else if (mas->link.url != NULL && mas->gadget.control == NULL &&
+		   mas->scroll.bar == NULL) {
+		*actionable = true;
 	}
 
+	return NSERROR_OK;
+}
+
+
+static nserror mouse_action_perform(html_content *html,
+				    struct browser_window *bw,
+				    browser_mouse_state mouse,
+				    int x,
+				    int y,
+				    struct mouse_action_state *mas)
+{
+	nserror res = NSERROR_OK;
+	struct content *c = (struct content *)html;
+	union content_msg_data msg_data;
+	lwc_string *path;
+
 	if (mouse & BROWSER_MOUSE_CLICK_4) {
-		mas.result.action = ACTION_BACK;
+		mas->result.action = ACTION_BACK;
 	} else if (mouse & BROWSER_MOUSE_CLICK_5) {
-		mas.result.action = ACTION_FORWARD;
-	} else if (mas.scroll.bar) {
-		mas.result.status = scrollbar_mouse_status_to_message(
-			scrollbar_mouse_action(mas.scroll.bar,
+		mas->result.action = ACTION_FORWARD;
+	} else if (mas->scroll.bar) {
+		mas->result.status = scrollbar_mouse_status_to_message(
+			scrollbar_mouse_action(mas->scroll.bar,
 					       mouse,
-					       mas.scroll.mouse_x,
-					       mas.scroll.mouse_y));
-		mas.result.pointer = BROWSER_POINTER_DEFAULT;
+					       mas->scroll.mouse_x,
+					       mas->scroll.mouse_y));
+		mas->result.pointer = BROWSER_POINTER_DEFAULT;
 
-	} else if (mas.gadget.control) {
-		res = gadget_mouse_action(html, mouse, x, y, &mas);
+	} else if (mas->gadget.control) {
+		res = gadget_mouse_action(html, mouse, x, y, mas);
 
-	} else if ((mas.object != NULL) && (mouse & BROWSER_MOUSE_MOD_2)) {
+	} else if ((mas->object != NULL) && (mouse & BROWSER_MOUSE_MOD_2)) {
 
 		if (mouse & BROWSER_MOUSE_DRAG_2) {
 			msg_data.dragsave.type = CONTENT_SAVE_NATIVE;
-			msg_data.dragsave.content = mas.object;
+			msg_data.dragsave.content = mas->object;
 			content_broadcast(c, CONTENT_MSG_DRAGSAVE, &msg_data);
 
 		} else if (mouse & BROWSER_MOUSE_DRAG_1) {
 			msg_data.dragsave.type = CONTENT_SAVE_ORIG;
-			msg_data.dragsave.content = mas.object;
+			msg_data.dragsave.content = mas->object;
 			content_broadcast(c, CONTENT_MSG_DRAGSAVE, &msg_data);
 		}
 
 		/* \todo should have a drag-saving object msg */
 
-	} else if (mas.iframe != NULL) {
-		res = iframe_mouse_action(bw, mouse, x, y, &mas);
+	} else if (mas->iframe != NULL) {
+		res = iframe_mouse_action(bw, mouse, x, y, mas);
 
-	} else if (mas.html_object.box != NULL) {
-		res = html_object_mouse_action(html, bw, mouse, x, y, &mas);
+	} else if (mas->html_object.box != NULL) {
+		res = html_object_mouse_action(html, bw, mouse, x, y, mas);
 
-	} else if (mas.link.url != NULL) {
-		res = link_mouse_action(html, bw, mouse, x, y, &mas);
+	} else if (mas->link.url != NULL) {
+		res = link_mouse_action(html, bw, mouse, x, y, mas);
 
 	} else {
-		res = default_mouse_action(html, bw, mouse, x, y, &mas);
+		res = default_mouse_action(html, bw, mouse, x, y, mas);
 	}
 	if (res != NSERROR_OK) {
 		return res;
 	}
 
 	/* send status and pointer message */
-	if (mas.result.action != ACTION_NOSEND) {
-		msg_data.explicit_status_text = mas.result.status;
+	if (mas->result.action != ACTION_NOSEND) {
+		msg_data.explicit_status_text = mas->result.status;
 		content_broadcast(c, CONTENT_MSG_STATUS, &msg_data);
 
-		msg_data.pointer = mas.result.pointer;
+		msg_data.pointer = mas->result.pointer;
 		content_broadcast(c, CONTENT_MSG_POINTER, &msg_data);
 	}
 
 	/* fire dom click event */
 	if ((mouse & BROWSER_MOUSE_CLICK_1) &&
-	    mas.result.action != ACTION_NOSEND) {
+	    mas->result.action != ACTION_NOSEND) {
 		if (!fire_dom_mouse_event(
-			    corestring_dom_click, mas.node, bw, x, y, 0)) {
+			    corestring_dom_click, mas->node, bw, x, y, 0)) {
 			return NSERROR_OK;
 		}
 	}
@@ -1479,19 +1510,20 @@ static nserror mouse_action_drag_none(html_content *html,
 	/* deferred actions that can cause this browser_window to be destroyed
 	 * and must therefore be done after set_status/pointer
 	 */
-	switch (mas.result.action) {
+	switch (mas->result.action) {
 	case ACTION_SUBMIT:
-		res = form_request_submit(content_get_url(c),
-					  browser_window_find_target(
-						  bw, mas.gadget.target, mouse),
-					  mas.gadget.control->form,
-					  mas.gadget.control);
+		res = form_request_submit(
+			content_get_url(c),
+			browser_window_find_target(
+				bw, mas->gadget.target, mouse),
+			mas->gadget.control->form,
+			mas->gadget.control);
 		break;
 
 	case ACTION_NAVIGATE:
 		res = browser_window_navigate(
-			browser_window_find_target(bw, mas.link.target, mouse),
-			mas.link.url,
+			browser_window_find_target(bw, mas->link.target, mouse),
+			mas->link.url,
 			content_get_url(c),
 			BW_NAVIGATE_HISTORY,
 			NULL,
@@ -1500,7 +1532,7 @@ static nserror mouse_action_drag_none(html_content *html,
 		break;
 
 	case ACTION_JS:
-		path = nsurl_get_component(mas.link.url, NSURL_PATH);
+		path = nsurl_get_component(mas->link.url, NSURL_PATH);
 		if (path != NULL) {
 			html_exec(c,
 				  lwc_string_data(path),
@@ -1522,6 +1554,46 @@ static nserror mouse_action_drag_none(html_content *html,
 		res = NSERROR_OK;
 		break;
 	}
+
+	return res;
+}
+
+
+/**
+ * handle non dragging mouse actions
+ */
+static nserror mouse_action_drag_none(html_content *html,
+				      struct browser_window *bw,
+				      browser_mouse_state mouse,
+				      int x,
+				      int y)
+{
+	struct mouse_action_state mas;
+	struct dom_node *node;
+	bool actionable;
+	nserror res;
+
+	if (html->layout == NULL) {
+		return NSERROR_OK;
+	}
+
+	res = get_mouse_action_node(html, x, y, &mas);
+	if (res != NSERROR_OK) {
+		return res;
+	}
+
+	node = dom_node_ref(mas.node);
+	res = mouse_action_fire_button(
+		html, bw, mouse, x, y, &mas, &actionable);
+	if (res == NSERROR_OK) {
+		if (actionable) {
+			res = mouse_action_perform(html, bw, mouse, x, y, &mas);
+		} else if (mouse & BROWSER_MOUSE_CLICK_1) {
+			fire_dom_mouse_event(
+				corestring_dom_click, node, bw, x, y, 0);
+		}
+	}
+	dom_node_unref(node);
 
 	return res;
 }
@@ -1552,6 +1624,8 @@ nserror html_mouse_action(struct content *c,
 	if (html->visible_select_menu != NULL) {
 		return mouse_action_select_menu(html, bw, mouse, x, y);
 	}
+
+	html_input_begin();
 
 	/* handle content drag */
 	switch (html->drag_type) {
@@ -1585,6 +1659,7 @@ nserror html_mouse_action(struct content *c,
 	if (res != NSERROR_OK) {
 		NSLOG(tinysurf, ERROR, "%s", messages_get_errorcode(res));
 	}
+	html_input_end();
 
 	return res;
 }
@@ -1640,7 +1715,7 @@ static bool html_fire_key_events(html_content *html, uint32_t key)
  * \param  key	The UCS4 character codepoint
  * \return true if key handled, false otherwise
  */
-bool html_keypress(struct content *c, uint32_t key)
+static bool html_handle_keypress(struct content *c, uint32_t key)
 {
 	html_content *html = (html_content *)c;
 	struct selection *sel = html->sel;
@@ -1717,6 +1792,18 @@ bool html_keypress(struct content *c, uint32_t key)
 	}
 
 	return false;
+}
+
+
+bool html_keypress(struct content *c, uint32_t key)
+{
+	bool handled;
+
+	html_input_begin();
+	handled = html_handle_keypress(c, key);
+	html_input_end();
+
+	return handled;
 }
 
 

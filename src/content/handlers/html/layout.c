@@ -2209,7 +2209,8 @@ bool layout_table(struct box *table, int available_width, html_content *content)
 				/* Table is absolutely positioned */
 				assert(table->float_container);
 				containing_block = table->float_container;
-			} else if (table->float_container &&
+			} else if (table->float_container && table->parent &&
+				   lh__box_is_float_box(table->parent) &&
 				   css_computed_position(table->style) !=
 					   CSS_POSITION_ABSOLUTE &&
 				   (css_computed_float(table->style) ==
@@ -2672,7 +2673,8 @@ static bool layout_apply_minmax_height(const css_unit_ctx *unit_len_ctx,
 		/* Box is absolutely positioned */
 		assert(container);
 		containing_block = container;
-	} else if (box->float_container && box->style != NULL &&
+	} else if (box->float_container && box->parent != NULL &&
+		   lh__box_is_float_box(box->parent) && box->style != NULL &&
 		   (css_computed_float(box->style) == CSS_FLOAT_LEFT ||
 		    css_computed_float(box->style) == CSS_FLOAT_RIGHT)) {
 		/* Box is a float */
@@ -5587,6 +5589,8 @@ static bool layout_absolute(struct box *box,
 	box->width = width;
 	box->height = height;
 
+	content->layout_serial++;
+
 	if (box->type == BOX_BLOCK || box->type == BOX_INLINE_BLOCK ||
 	    box->object || box->flags & IFRAME) {
 		if (!layout_block_context(box, -1, content))
@@ -6275,6 +6279,8 @@ bool layout_document(html_content *content, int width, int height)
 	      width,
 	      height,
 	      nsurl_access(content_get_url(&content->base)));
+
+	content->layout_serial++;
 
 	layout_minmax_block(doc, font_func, content);
 

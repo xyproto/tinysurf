@@ -34,6 +34,7 @@
 #include <string.h>
 
 #include "utils/log.h"
+#include "utils/talloc.h"
 #include "utils/utils.h"
 
 #include "html/box.h"
@@ -41,6 +42,27 @@
 #include "html/private.h"
 #include "html/box_inspect.h"
 #include "html/layout_internal.h"
+
+struct flex_layout_key {
+	int available_width;
+	int width;
+	int height;
+	int padding[4];
+};
+
+struct flex_layout_result {
+	unsigned int serial;
+	struct flex_layout_key key;
+	int width;
+	int height;
+	int margin[4];
+	int padding[4];
+};
+
+struct flex_layout_cache {
+	struct flex_layout_result measured;
+	struct flex_layout_result placed;
+};
 
 /**
  * Flex item data
@@ -64,6 +86,8 @@ struct flex_item_data {
 	int base_size;
 	int main_size;
 	size_t line;
+
+	struct flex_layout_key key;
 
 	bool freeze;
 	bool min_violation;
@@ -219,9 +243,9 @@ static enum box_side layout_flex__main_end_side(const struct flex_ctx *ctx)
  * \param[in] available_width  Available width for item in pixels
  * \return true on success false on failure
  */
-static bool layout_flex_item(const struct flex_ctx *ctx,
-			     const struct flex_item_data *item,
-			     int available_width)
+static bool layout_flex_item_contents(const struct flex_ctx *ctx,
+				      const struct flex_item_data *item,
+				      int available_width)
 {
 	bool success;
 	struct box *b = item->box;
@@ -249,6 +273,102 @@ static bool layout_flex_item(const struct flex_ctx *ctx,
 	if (!success) {
 		NSLOG(flex, ERROR, "box %p: layout failed", b);
 	}
+
+	return success;
+}
+
+static bool layout_flex__result_matches(const struct flex_layout_result *result,
+					unsigned int serial,
+					const struct flex_layout_key *key)
+{
+	return result->serial == serial &&
+	       memcmp(&result->key, key, sizeof(*key)) == 0;
+}
+
+static void layout_flex__result_apply(const struct flex_layout_result *result,
+				      struct box *b)
+{
+	b->width = result->width;
+	b->height = result->height;
+	memcpy(b->margin, result->margin, sizeof(b->margin));
+	memcpy(b->padding, result->padding, sizeof(b->padding));
+}
+
+static bool layout_flex_item(const struct flex_ctx *ctx,
+			     struct flex_item_data *item,
+			     int available_width,
+			     bool measure)
+{
+	struct box *b = item->box;
+	struct flex_layout_cache *cache = b->flex_cache;
+	unsigned int serial = ctx->content->layout_serial;
+	struct flex_layout_key key = {
+		.available_width = available_width,
+		.width = b->width,
+		.height = b->type == BOX_FLEX ? AUTO : b->height,
+	};
+
+	memcpy(key.padding, b->padding, sizeof(key.padding));
+	if (measure) {
+		item->key = key;
+	}
+
+	if (cache == NULL) {
+		cache = talloc_zero(ctx->content->bctx,
+				    struct flex_layout_cache);
+		if (cache == NULL) {
+			return false;
+		}
+		b->flex_cache = cache;
+	}
+
+	if (layout_flex__result_matches(&cache->placed, serial, &key)) {
+		layout_flex__result_apply(&cache->placed, b);
+		return true;
+	}
+	if (measure &&
+	    layout_flex__result_matches(&cache->measured, serial, &key)) {
+		layout_flex__result_apply(&cache->measured, b);
+		return true;
+	}
+
+	cache->placed.serial = 0;
+	if (!layout_flex_item_contents(ctx, item, available_width)) {
+		return false;
+	}
+
+	cache->placed.serial = serial;
+	cache->placed.key = key;
+	cache->placed.width = b->width;
+	cache->placed.height = b->height;
+	memcpy(cache->placed.margin, b->margin, sizeof(b->margin));
+	memcpy(cache->placed.padding, b->padding, sizeof(b->padding));
+	if (measure) {
+		cache->measured = cache->placed;
+	}
+
+	return true;
+}
+
+static bool layout_flex__place_measured_item(const struct flex_ctx *ctx,
+					     struct flex_item_data *item)
+{
+	struct box *b = item->box;
+	int width = b->width;
+	int height = b->height;
+	bool success;
+
+	if (layout_flex__result_matches(&b->flex_cache->placed,
+					ctx->content->layout_serial,
+					&item->key)) {
+		return true;
+	}
+
+	b->width = item->key.width;
+	b->height = item->key.height;
+	success = layout_flex_item(ctx, item, item->key.available_width, false);
+	b->width = width;
+	b->height = height;
 
 	return success;
 }
@@ -335,7 +455,7 @@ static inline bool layout_flex__base_and_main_sizes(const struct flex_ctx *ctx,
 			b->width -= lh__delta_outer_width(b);
 		}
 
-		if (!layout_flex_item(ctx, item, b->width)) {
+		if (!layout_flex_item(ctx, item, b->width, true)) {
 			return false;
 		}
 	}
@@ -997,7 +1117,7 @@ static bool layout_flex__place_line_items_main(struct flex_ctx *ctx,
 			b->width = item->target_main_size -
 				   lh__delta_outer_width(b);
 
-			if (!layout_flex_item(ctx, item, b->width)) {
+			if (!layout_flex_item(ctx, item, b->width, true)) {
 				return false;
 			}
 		}
@@ -1119,6 +1239,7 @@ static void layout_flex__place_line_items_cross(struct flex_ctx *ctx,
 	for (size_t i = line->first; i < item_count; i++) {
 		struct flex_item_data *item = &ctx->item.data[i];
 		struct box *b = item->box;
+		bool placed = false;
 		int cross_free_space;
 		int *box_size_cross;
 		int *box_pos_cross;
@@ -1136,9 +1257,11 @@ static void layout_flex__place_line_items_cross(struct flex_ctx *ctx,
 				*box_size_cross += cross_free_space;
 
 				/* Relayout children for stretch. */
-				if (!layout_flex_item(ctx, item, b->width)) {
+				if (!layout_flex_item(
+					    ctx, item, b->width, false)) {
 					return;
 				}
+				placed = true;
 			}
 			fallthrough;
 		case CSS_ALIGN_SELF_FLEX_START:
@@ -1162,6 +1285,10 @@ static void layout_flex__place_line_items_cross(struct flex_ctx *ctx,
 					 lh__non_auto_margin(b, cross_start) +
 					 b->border[cross_start].width;
 			break;
+		}
+
+		if (!placed && !layout_flex__place_measured_item(ctx, item)) {
+			return;
 		}
 	}
 }

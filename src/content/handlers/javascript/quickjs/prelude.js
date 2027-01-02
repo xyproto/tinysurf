@@ -6485,21 +6485,6 @@
         });
     }
 
-    function scanImports(text) {
-        var specs = [];
-        var patterns = [
-            /(?:^|[^.\w$])(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)(["'])([^"'\n]+)\1/g,
-            /(?:^|[^.\w$])import\s*(["'])([^"'\n]+)\1/g
-        ];
-        patterns.forEach(function (re) {
-            var m;
-            while ((m = re.exec(text)) !== null) {
-                specs.push(m[2]);
-            }
-        });
-        return specs;
-    }
-
     function moduleSource(url, inlineText) {
         if (moduleLoads.has(url)) {
             return moduleLoads.get(url);
@@ -6531,7 +6516,7 @@
                 visited.add(target);
                 pending++;
                 moduleSource(target, text).then(function (source) {
-                    scanImports(source).forEach(function (spec) {
+                    native.scanImports(source).forEach(function (spec) {
                         try {
                             visit(resolveModule(spec, target));
                         } catch (e) {

@@ -196,7 +196,7 @@ out:
 }
 
 /* Finalise a HTMLDocument */
-bool _dom_html_document_finalise(dom_html_document *doc)
+void _dom_html_document_finalise(dom_html_document *doc)
 {
 	int sidx;
 
@@ -231,7 +231,7 @@ bool _dom_html_document_finalise(dom_html_document *doc)
 		doc->elements = NULL;
 	}
 
-	return _dom_document_finalise(&doc->base);
+	_dom_document_finalise(&doc->base);
 }
 
 /* Destroy a HTMLDocument */
@@ -239,8 +239,10 @@ void _dom_html_document_destroy(dom_node_internal *node)
 {
 	dom_html_document *doc = (dom_html_document *)node;
 
-	if (_dom_html_document_finalise(doc) == true)
+	if (_dom_document_clear_tree(&doc->base)) {
+		_dom_html_document_finalise(doc);
 		free(doc);
+	}
 }
 
 dom_exception

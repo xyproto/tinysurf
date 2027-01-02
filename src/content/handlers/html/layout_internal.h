@@ -487,7 +487,8 @@ layout_percentage_height_base(const struct box *box, int viewport_height)
 		/* Box is absolutely positioned */
 		assert(box->float_container);
 		containing_block = box->float_container;
-	} else if (box->float_container &&
+	} else if (box->float_container && box->parent &&
+		   lh__box_is_float_box(box->parent) &&
 		   css_computed_position(box->style) != CSS_POSITION_ABSOLUTE &&
 		   (css_computed_float(box->style) == CSS_FLOAT_LEFT ||
 		    css_computed_float(box->style) == CSS_FLOAT_RIGHT)) {

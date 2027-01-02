@@ -1,0 +1,14 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body>
+<div id="host"><template shadowrootmode="open"><p>inner <b>text</b></p><slot></slot></template>light</div>
+<div><section><div id="late"></div></section></div>
+<template id="t"><p>content</p></template>
+<script>
+var root = document.getElementById("late").attachShadow({ mode: "open" });
+root.innerHTML = "<div><template shadowrootmode=open><i>x</i></template></div><p>late</p>";
+var kept = document.createDocumentFragment();
+kept.appendChild(document.createElement("div")).attachShadow({ mode: "open" }).innerHTML = "<b>kept</b>";
+document.addEventListener("click", function () {
+    parent.postMessage("remove", "*");
+});
+</script></body></html>

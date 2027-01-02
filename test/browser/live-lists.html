@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Live node lists</title><script src="harness.js"></script></head>
+<body><div id="root"></div><div id="big"></div>
+<script>
+var root = document.getElementById("root");
+var seed = 7;
+function random(n) {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor(seed / 65536) % n;
+}
+function walk(node, accept, out) {
+    for (var c = node.firstChild; c !== null; c = c.nextSibling) {
+        if (accept(c)) {
+            out.push(c);
+        }
+        walk(c, accept, out);
+    }
+    return out;
+}
+function hasClass(c) {
+    return c.nodeType === 1 && (" " + c.className + " ").indexOf(" k ") >= 0;
+}
+function compare(list, expected, what) {
+    var n = expected.length;
+    assertEquals(list.length, n, what);
+    for (var i = 0; i < 12; i++) {
+        var at = random(n + 2);
+        assert(list.item(at) === (at < n ? expected[at] : null), what + " item " + at + " of " + n);
+    }
+    for (i = n - 1; i >= 0; i--) {
+        assert(list.item(i) === expected[i], what + " backwards " + i);
+    }
+    assertEquals(list.item(n), null);
+}
+test("live lists follow every mutation", function () {
+    var spans = root.getElementsByTagName("span");
+    var all = root.getElementsByTagName("*");
+    var classed = root.getElementsByClassName("k");
+    var children = root.childNodes;
+    for (var step = 0; step < 120; step++) {
+        var elements = walk(root, function (c) { return c.nodeType === 1; }, [root]);
+        var target = elements[random(elements.length)];
+        switch (random(6)) {
+        case 0:
+        case 1:
+            var e = document.createElement(random(2) ? "span" : "b");
+            if (random(2)) {
+                e.className = "k x";
+            }
+            target.insertBefore(e, target.firstChild);
+            break;
+        case 2:
+            target.appendChild(document.createTextNode("t"));
+            break;
+        case 3:
+            if (target !== root) {
+                target.className = target.className === "k" ? "" : "k";
+            }
+            break;
+        case 4:
+            if (target !== root && elements.length > 25) {
+                target.remove();
+            }
+            break;
+        case 5:
+            root.appendChild(target === root ? document.createElement("span") : target);
+            break;
+        }
+        compare(spans, walk(root, function (c) { return c.nodeName === "SPAN"; }, []), "spans");
+        compare(all, walk(root, function (c) { return c.nodeType === 1; }, []), "all");
+        compare(classed, walk(root, hasClass, []), "classed");
+        compare(children, Array.prototype.slice.call(root.childNodes), "children");
+    }
+});
+test("lists follow their root into another document", function () {
+    var other = document.implementation.createHTMLDocument("x");
+    var div = document.createElement("div");
+    div.innerHTML = "<i></i><i></i>";
+    var list = div.getElementsByTagName("i");
+    assertEquals(list.length, 2);
+    other.body.appendChild(div);
+    div.appendChild(other.createElement("i"));
+    assertEquals(list.length, 3);
+    assert(list.item(2) === div.lastChild);
+});
+test("looping over a large live list is linear", function () {
+    var big = document.getElementById("big"), html = "";
+    for (var i = 0; i < 3000; i++) {
+        html += "<u class=\"k\"><s></s></u>";
+    }
+    big.innerHTML = html;
+    var lists = [big.getElementsByClassName("k"), big.getElementsByTagName("u"), big.childNodes];
+    var start = performance.now(), seen = 0;
+    lists.forEach(function (list) {
+        for (var i = 0; i < list.length; i++) {
+            seen += list[i].nodeType;
+        }
+        for (i = list.length - 1; i >= 0; i--) {
+            seen += list[i].nodeType;
+        }
+    });
+    var ms = performance.now() - start;
+    assertEquals(seen, 18000);
+    assert(ms < 5000, "took " + ms + " ms");
+    console.log("large list loop: " + Math.round(ms) + " ms");
+    big.textContent = "";
+});
+done();
+</script></body></html>

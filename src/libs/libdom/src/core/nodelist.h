@@ -28,6 +28,8 @@ typedef enum {
 	DOM_NODELIST_BY_CLASS
 } nodelist_type;
 
+void _dom_nodelist_tree_changed(void);
+
 /* Create a nodelist */
 dom_exception _dom_nodelist_create(struct dom_document *doc,
 				   nodelist_type type,

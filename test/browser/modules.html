@@ -13,6 +13,17 @@ log.push("second");
 const m = await import("data:text/javascript,export const x = 7;");
 log.push("dynamic " + m.x);
 </script>
+<script type="module">
+import {
+    answer, // the "answer"
+    default as libName /* from "nowhere" */
+} from /* here */ "lib";
+import/**/* as all from'lib';
+import "data:text/javascript,window.sideEffect = 'ran'";
+export { answer as other } from "lib";
+export default "import";
+window.commented = libName + answer + all.answer;
+</script>
 <script nomodule>window.nomoduleRan = true;</script>
 </head>
 <body><div id="late"></div>
@@ -36,6 +47,10 @@ window.addEventListener("load", function () {
         test("import.meta.url and nomodule", function () {
             assertEquals(metaUrl.split("#")[0], location.href.split("#")[0]);
             assert(!window.nomoduleRan);
+        });
+        test("comments and every form of static import", function () {
+            assertEquals(window.commented, "lib4242");
+            assertEquals(window.sideEffect, "ran");
         });
         var s = document.createElement("script");
         s.type = "module";

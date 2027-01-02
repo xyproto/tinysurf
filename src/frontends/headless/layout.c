@@ -39,6 +39,26 @@ static nserror nsfont_width(const plot_font_style_t *fstyle,
 	return NSERROR_OK;
 }
 
+static size_t nsfont_fit(const plot_font_style_t *fstyle,
+			 const char *string,
+			 size_t length,
+			 int x)
+{
+	size_t offset = 0;
+	int chars = 0;
+
+	while (offset < length) {
+		size_t next = utf8_next(string, length, offset);
+
+		chars++;
+		if ((fstyle->size * chars) / PLOT_STYLE_SCALE > x) {
+			break;
+		}
+		offset = next;
+	}
+	return offset;
+}
+
 /**
  * Find the position in a string where an x coordinate falls.
  *
@@ -58,11 +78,8 @@ static nserror nsfont_position_in_string(const plot_font_style_t *fstyle,
 					 size_t *char_offset,
 					 int *actual_x)
 {
-	*char_offset = x / (fstyle->size / PLOT_STYLE_SCALE);
-	if (*char_offset > length)
-		*char_offset = length;
-	*actual_x = *char_offset * (fstyle->size / PLOT_STYLE_SCALE);
-	return NSERROR_OK;
+	*char_offset = nsfont_fit(fstyle, string, length, x);
+	return nsfont_width(fstyle, string, *char_offset, actual_x);
 }
 
 
@@ -96,25 +113,22 @@ static nserror nsfont_split(const plot_font_style_t *fstyle,
 			    size_t *char_offset,
 			    int *actual_x)
 {
-	int c_off = *char_offset = x / (fstyle->size / PLOT_STYLE_SCALE);
-	if (*char_offset > length) {
-		*char_offset = length;
-	} else {
-		while (*char_offset > 0) {
-			if (string[*char_offset] == ' ')
-				break;
-			(*char_offset)--;
+	size_t fit = nsfont_fit(fstyle, string, length, x);
+	size_t split = fit;
+
+	if (fit < length) {
+		while (split > 0 && string[split] != ' ') {
+			split--;
 		}
-		if (*char_offset == 0) {
-			*char_offset = c_off;
-			while (*char_offset < length &&
-			       string[*char_offset] != ' ') {
-				(*char_offset)++;
+		if (split == 0) {
+			split = fit;
+			while (split < length && string[split] != ' ') {
+				split++;
 			}
 		}
 	}
-	*actual_x = *char_offset * (fstyle->size / PLOT_STYLE_SCALE);
-	return NSERROR_OK;
+	*char_offset = split;
+	return nsfont_width(fstyle, string, split, actual_x);
 }
 
 static struct gui_layout_table layout_table = {

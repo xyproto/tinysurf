@@ -154,6 +154,10 @@ static void box_textarea_callback(void *data, struct textarea_msg *msg)
 	struct html_content *html = d->gadget->html;
 	struct box *box = gadget->box;
 
+	if (box == NULL && msg->type != TEXTAREA_MSG_TEXT_MODIFIED) {
+		return;
+	}
+
 	switch (msg->type) {
 	case TEXTAREA_MSG_DRAG_REPORT:
 		if (msg->data.drag == TEXTAREA_DRAG_NONE) {

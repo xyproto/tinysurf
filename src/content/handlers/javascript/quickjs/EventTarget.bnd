@@ -60,7 +60,8 @@ static int event_listener_find(JSContext *ctx, JSValueConst listeners,
 		bool same;
 
 		(void)JS_ToInt32(ctx, &f, fl);
-		same = JS_IsStrictEqual(ctx, cb, callback) && f == (int32_t)flags;
+		same = JS_IsStrictEqual(ctx, cb, callback) &&
+		       (f & ELF_CAPTURE) == ((int32_t)flags & ELF_CAPTURE);
 		JS_FreeValue(ctx, fl);
 		JS_FreeValue(ctx, cb);
 		JS_FreeValue(ctx, entry);
@@ -110,6 +111,45 @@ static void event_target_unregister_listener(JSContext *ctx, JSValueConst listen
 	JS_FreeValue(ctx, splice);
 }
 
+static JSValue event_listener_aborted(JSContext *ctx, JSValueConst this_val,
+				      int argc, JSValueConst *argv,
+				      int capture, JSValueConst *data)
+{
+	JSValue listeners = qjsky_event_target_listeners(ctx, data[0], data[1], false, NULL);
+
+	if (JS_IsException(listeners)) {
+		return listeners;
+	}
+	if (!JS_IsUndefined(listeners)) {
+		event_target_unregister_listener(ctx, listeners, data[2],
+						 capture ? ELF_CAPTURE : ELF_NONE);
+	}
+	JS_FreeValue(ctx, listeners);
+	return JS_UNDEFINED;
+}
+
+static void event_listener_follow_signal(JSContext *ctx, JSValueConst signal,
+					 JSValueConst target, JSValueConst type,
+					 JSValueConst callback, event_listener_flags flags)
+{
+	JSValueConst data[3] = {target, type, callback};
+	JSValue args[2];
+	JSValue add, ret;
+
+	args[0] = JS_NewString(ctx, "abort");
+	args[1] = JS_NewCFunctionData(ctx, event_listener_aborted, 0,
+				      (flags & ELF_CAPTURE) != 0, 3, data);
+	add = JS_GetPropertyStr(ctx, signal, "addEventListener");
+	ret = JS_Call(ctx, add, signal, 2, args);
+	if (JS_IsException(ret)) {
+		JS_FreeValue(ctx, JS_GetException(ctx));
+	}
+	JS_FreeValue(ctx, ret);
+	JS_FreeValue(ctx, add);
+	JS_FreeValue(ctx, args[0]);
+	JS_FreeValue(ctx, args[1]);
+}
+
 %}
 
 init EventTarget()
@@ -129,17 +169,30 @@ method EventTarget::addEventListener()
 %{
 	event_listener_flags flags;
 	JSValue listeners;
+	JSValue signal = JS_UNDEFINED;
 	bool created = false;
 
 	if (argc < 2 || argc > 3) return JS_UNDEFINED;
 	if (!JS_IsFunction(ctx, argv[1]) && !JS_IsObject(argv[1])) return JS_UNDEFINED;
 	flags = event_listener_options(ctx, argc, argv);
+	if (argc > 2 && JS_IsObject(argv[2])) {
+		signal = JS_GetPropertyStr(ctx, argv[2], "signal");
+		if (JS_IsException(signal)) return signal;
+		if (JS_IsObject(signal) && event_listener_option(ctx, signal, "aborted")) {
+			JS_FreeValue(ctx, signal);
+			return JS_UNDEFINED;
+		}
+	}
 	listeners = qjsky_event_target_listeners(ctx, this_val, argv[0], true, &created);
-	if (JS_IsException(listeners)) return listeners;
+	if (JS_IsException(listeners)) {
+		JS_FreeValue(ctx, signal);
+		return listeners;
+	}
 	if (created && (priv->is_node || qjsky_is_global(ctx, this_val))) {
 		dom_string *ev_ty_s = qjsky_to_dom_string(ctx, argv[0]);
 		if (ev_ty_s == NULL) {
 			JS_FreeValue(ctx, listeners);
+			JS_FreeValue(ctx, signal);
 			return JS_EXCEPTION;
 		}
 		qjsky_register_event_listener_for(
@@ -151,6 +204,10 @@ method EventTarget::addEventListener()
 		dom_string_unref(ev_ty_s);
 	}
 	event_target_register_listener(ctx, listeners, argv[1], flags);
+	if (JS_IsObject(signal)) {
+		event_listener_follow_signal(ctx, signal, this_val, argv[0], argv[1], flags);
+	}
+	JS_FreeValue(ctx, signal);
 	JS_FreeValue(ctx, listeners);
 	return JS_UNDEFINED;
 %}

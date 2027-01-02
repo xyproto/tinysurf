@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Changes before the first layout</title><script src="harness.js"></script>
+<script>
+var changes = 0, loaded = false;
+function change() {
+    var input = document.getElementById("input");
+    if (input !== null) {
+        input.name = "n" + (++changes);
+        input.setAttribute("title", "t" + changes);
+        document.getElementById("area").name = "a" + changes;
+    }
+    if (!loaded) {
+        setTimeout(change, 0);
+    }
+}
+change();
+document.addEventListener("DOMContentLoaded", change);
+document.addEventListener("readystatechange", change);
+</script>
+<script async src="fixtures/count.js"></script>
+<style>.f { float: left; width: 200px; }</style></head>
+<body><div class="f"><p>x<span><input id="input" value="v"></span></p></div>
+<div class="f"><div class="f"><textarea id="area">t</textarea></div></div>
+<div id="fill"></div>
+<script>
+var html = "";
+for (var i = 0; i < 3000; i++) {
+    html += "<div class=f><b>" + i + "</b></div>";
+}
+document.getElementById("fill").innerHTML = html;
+window.addEventListener("load", function () {
+    loaded = true;
+    setTimeout(function () {
+        test("attributes of floated controls can change before layout", function () {
+            assert(changes > 0);
+            assertEquals(document.getElementById("input").getBoundingClientRect().left < 200, true);
+        });
+        done();
+    }, 50);
+});
+</script></body></html>

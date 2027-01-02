@@ -92,6 +92,8 @@ struct box_construct_props {
 
 static const content_type image_types = CONTENT_IMAGE;
 
+#define MAX_BOX_DEPTH 1024
+
 /* mapping from CSS display to box type
  * this table must be in sync with libcss' css_display enum */
 static struct box *node_box(dom_node *n)
@@ -681,6 +683,13 @@ box_construct_element(struct box_construct_ctx *ctx, bool *convert_children)
 	/* If this is the root box, add it to the context */
 	if (props.node_is_root)
 		ctx->root_box = box;
+
+	if (props.containing_block != NULL) {
+		box->depth = props.containing_block->depth + 1;
+		if (box->depth >= MAX_BOX_DEPTH) {
+			*convert_children = false;
+		}
+	}
 
 	/* Deal with colspan/rowspan */
 	err = dom_element_get_attribute(ctx->n, corestring_dom_colspan, &s);

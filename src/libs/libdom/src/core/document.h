@@ -50,6 +50,8 @@ struct dom_document {
 	struct list_entry pending_nodes;
 	/**< The deletion pending list */
 
+	bool destroying;
+
 	dom_string *id_name; /**< The ID attribute's name */
 
 	dom_string *class_string; /**< The string "class". */
@@ -92,7 +94,9 @@ dom_exception _dom_document_initialise(dom_document *doc,
 				       void *daf_ctx);
 
 /* Finalise the document */
-bool _dom_document_finalise(dom_document *doc);
+bool _dom_document_clear_tree(dom_document *doc);
+
+void _dom_document_finalise(dom_document *doc);
 
 /* Begin the virtual functions */
 dom_exception

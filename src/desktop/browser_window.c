@@ -3741,10 +3741,13 @@ static nserror navigate_internal_real(struct browser_window *bw,
 		break;
 
 	case NSERROR_NO_FETCH_HANDLER: /* no handler for this type */
-		/** \todo does this always try and download even
-		 * unverifiable content?
-		 */
-		res = guit->misc->launch_url(params->url);
+		if (params->flags & BW_NAVIGATE_UNVERIFIABLE) {
+			browser_window_set_status(bw,
+						  messages_get_errorcode(res));
+			res = NSERROR_OK;
+		} else {
+			res = guit->misc->launch_url(params->url);
+		}
 		break;
 
 	default: /* report error to user */

@@ -139,6 +139,7 @@ dom_exception _dom_document_initialise(dom_document *doc,
 	}
 
 	list_init(&doc->pending_nodes);
+	doc->destroying = false;
 
 	err = dom_string_create_interned((const uint8_t *)"id",
 					 SLEN("id"),
@@ -297,22 +298,22 @@ dom_exception _dom_document_initialise(dom_document *doc,
 }
 
 
-/* Finalise the document */
-bool _dom_document_finalise(dom_document *doc)
+bool _dom_document_clear_tree(dom_document *doc)
 {
-	/* Finalise base class, delete the tree in force */
-	_dom_node_finalise(&doc->base);
-
-	/* Now, the first_child and last_child should be null */
-	doc->base.first_child = NULL;
-	doc->base.last_child = NULL;
-
-	/* Ensure list of nodes pending deletion is empty. If not,
-	 * then we can't yet destroy the document (its destruction will
-	 * have to wait until the pending nodes are destroyed) */
-	if (doc->pending_nodes.next != &doc->pending_nodes)
+	if (doc->destroying) {
 		return false;
+	}
 
+	doc->destroying = true;
+	_dom_node_finalise(&doc->base);
+	doc->destroying = false;
+
+	return doc->pending_nodes.next == &doc->pending_nodes;
+}
+
+/* Finalise the document */
+void _dom_document_finalise(dom_document *doc)
+{
 	/* Ok, the document tree is empty, as is the list of nodes pending
 	 * deletion. Therefore, it is safe to destroy the document. */
 
@@ -338,8 +339,6 @@ bool _dom_document_finalise(dom_document *doc)
 	dom_string_unref(doc->_memo_domsubtreemodified);
 
 	_dom_document_event_internal_finalise(&doc->dei);
-
-	return true;
 }
 
 
@@ -1258,7 +1257,8 @@ void _dom_document_destroy(dom_node_internal *node)
 {
 	dom_document *doc = (dom_document *)node;
 
-	if (_dom_document_finalise(doc) == true) {
+	if (_dom_document_clear_tree(doc)) {
+		_dom_document_finalise(doc);
 		free(doc);
 	}
 }
@@ -1550,7 +1550,7 @@ void _dom_document_try_destroy(dom_document *doc)
 	if (doc->base.base.refcnt != 0 || doc->base.parent != NULL)
 		return;
 
-	_dom_document_destroy((dom_node_internal *)doc);
+	dom_node_destroy((dom_node_internal *)doc);
 }
 
 /**

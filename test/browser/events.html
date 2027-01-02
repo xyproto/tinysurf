@@ -68,6 +68,36 @@ function finish() {
 done();
     }
 }
+test("only capture distinguishes listeners", function () {
+    var target = new EventTarget(), fired = 0;
+    function h() { fired++; }
+    target.addEventListener("x", h, { passive: true });
+    target.addEventListener("x", h);
+    target.dispatchEvent(new Event("x"));
+    assertEquals(fired, 1);
+    target.removeEventListener("x", h);
+    target.addEventListener("x", h, { once: true });
+    target.removeEventListener("x", h);
+    target.dispatchEvent(new Event("x"));
+    assertEquals(fired, 1);
+    target.addEventListener("x", h, { capture: true });
+    target.removeEventListener("x", h);
+    target.dispatchEvent(new Event("x"));
+    assertEquals(fired, 2);
+});
+test("the signal option removes listeners", function () {
+    var target = new EventTarget(), fired = 0, controller = new AbortController();
+    function h() { fired++; }
+    target.addEventListener("x", h, { signal: controller.signal });
+    target.addEventListener("x", h, { signal: controller.signal, capture: true });
+    target.dispatchEvent(new Event("x"));
+    assertEquals(fired, 2);
+    controller.abort();
+    target.dispatchEvent(new Event("x"));
+    target.addEventListener("x", h, { signal: controller.signal });
+    target.dispatchEvent(new Event("x"));
+    assertEquals(fired, 2);
+});
 window.addEventListener("message", function (e) {
     test("postMessage delivers a cloned message", function () {
         assertEquals(e.data.a, 1);

@@ -19,6 +19,7 @@
 #include <glib.h>
 #include <stdlib.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "utils/errors.h"
 #include "utils/log.h"
@@ -31,23 +32,36 @@ typedef struct {
 	void (*callback)(void *); /**< The callback function. */
 	void *context; /**< The context for the callback. */
 	bool callback_killed; /**< Whether or not this was killed. */
+	guint source;
 } _nsgtk_callback_t;
 
 /** List of callbacks which have occurred and are pending running. */
 static GList *pending_callbacks = NULL;
-/** List of callbacks which are queued to occur in the future. */
-static GList *queued_callbacks = NULL;
+static GHashTable *queued_callbacks = NULL;
 /** List of callbacks which are about to be run in this ::schedule_run. */
 static GList *this_run = NULL;
+
+static guint nsgtk_schedule_hash(gconstpointer data)
+{
+	const _nsgtk_callback_t *cb = data;
+
+	return g_direct_hash(cb->context) * 31 +
+	       (guint)((uintptr_t)cb->callback >> 4);
+}
+
+static gboolean nsgtk_schedule_equal(gconstpointer a, gconstpointer b)
+{
+	const _nsgtk_callback_t *cb1 = a;
+	const _nsgtk_callback_t *cb2 = b;
+
+	return cb1->callback == cb2->callback && cb1->context == cb2->context;
+}
 
 static gboolean nsgtk_schedule_generic_callback(gpointer data)
 {
 	_nsgtk_callback_t *cb = (_nsgtk_callback_t *)(data);
-	if (cb->callback_killed) {
-		/* This callback instance has been killed. */
-		NSLOG(schedule, DEBUG, "CB at %p already dead.", cb);
-	}
-	queued_callbacks = g_list_remove(queued_callbacks, cb);
+
+	g_hash_table_remove(queued_callbacks, cb);
 	pending_callbacks = g_list_append(pending_callbacks, cb);
 	return FALSE;
 }
@@ -85,10 +99,18 @@ static nserror schedule_remove(void (*callback)(void *p), void *cbctx)
 		.context = cbctx,
 		.callback_killed = false,
 	};
+	_nsgtk_callback_t *queued = NULL;
 
-	g_list_foreach(queued_callbacks,
-		       nsgtk_schedule_kill_callback,
-		       &cb_match);
+	if (queued_callbacks != NULL) {
+		queued = g_hash_table_lookup(queued_callbacks, &cb_match);
+	}
+	if (queued != NULL) {
+		g_hash_table_remove(queued_callbacks, queued);
+		g_source_remove(queued->source);
+		free(queued);
+		return NSERROR_OK;
+	}
+
 	g_list_foreach(pending_callbacks,
 		       nsgtk_schedule_kill_callback,
 		       &cb_match);
@@ -115,12 +137,18 @@ nserror nsgtk_schedule(int t, void (*callback)(void *p), void *cbctx)
 	}
 
 	cb = malloc(sizeof(_nsgtk_callback_t));
+	if (cb == NULL) {
+		return NSERROR_NOMEM;
+	}
 	cb->callback = callback;
 	cb->context = cbctx;
 	cb->callback_killed = false;
-	/* Prepend is faster right now. */
-	queued_callbacks = g_list_prepend(queued_callbacks, cb);
-	g_timeout_add(t, nsgtk_schedule_generic_callback, cb);
+	if (queued_callbacks == NULL) {
+		queued_callbacks = g_hash_table_new(nsgtk_schedule_hash,
+						    nsgtk_schedule_equal);
+	}
+	g_hash_table_add(queued_callbacks, cb);
+	cb->source = g_timeout_add(t, nsgtk_schedule_generic_callback, cb);
 
 	return NSERROR_OK;
 }

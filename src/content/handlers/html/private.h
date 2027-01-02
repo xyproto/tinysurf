@@ -128,6 +128,8 @@ typedef struct html_content {
 	/** Whether an initial layout has been done */
 	bool had_initial_layout;
 
+	unsigned int layout_serial;
+
 	/** Whether scripts are enabled for this content */
 	bool enable_scripting;
 
@@ -400,6 +402,12 @@ void html_schedule_reformat(html_content *htmlc, uint64_t delay);
  * \param htmlc html content
  */
 void html_flush_layout(html_content *htmlc);
+
+void html_input_begin(void);
+
+void html_input_end(void);
+
+void html_input_release(void (*release)(void *), void *data);
 
 bool fire_dom_mouse_event(dom_string *type,
 			  dom_node *target,

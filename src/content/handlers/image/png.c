@@ -649,12 +649,26 @@ static nserror nspng_clone(const struct content *old_c, struct content **new_c)
 	return NSERROR_OK;
 }
 
+static void nspng_destroy(struct content *c)
+{
+	nspng_content *png_c = (nspng_content *)c;
+
+	if (png_c->png != NULL) {
+		png_destroy_read_struct(&png_c->png, &png_c->info, 0);
+		if (png_c->bitmap != NULL) {
+			guit->bitmap->destroy(png_c->bitmap);
+			png_c->bitmap = NULL;
+		}
+	}
+	image_cache_destroy(c);
+}
+
 static const content_handler nspng_content_handler = {
 	.create = nspng_create,
 	.process_data = nspng_process_data,
 	.data_complete = nspng_convert,
 	.clone = nspng_clone,
-	.destroy = image_cache_destroy,
+	.destroy = nspng_destroy,
 	.redraw = image_cache_redraw,
 	.get_internal = image_cache_get_internal,
 	.type = image_cache_content_type,

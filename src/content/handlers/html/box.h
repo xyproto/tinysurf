@@ -272,6 +272,10 @@ struct box {
 	 */
 	int cached_place_below_level;
 
+	struct flex_layout_cache *flex_cache;
+
+	unsigned int depth;
+
 
 	/**
 	 * Coordinate of left padding edge relative to parent box, or

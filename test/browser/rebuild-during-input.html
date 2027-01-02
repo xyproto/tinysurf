@@ -1,0 +1,80 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Layout rebuilt by input handlers</title>
+<script src="harness.js"></script>
+<style>
+body { margin: 0; }
+a, button, label { display: block; width: 200px; height: 40px; margin: 0; }
+iframe { position: absolute; top: 0; left: 300px; width: 100px; height: 100px; border: 0; }
+</style></head><body>
+<a id="link-click" href="javascript:followed.push('link-click')"><span>click</span></a>
+<a id="link-up" href="javascript:followed.push('link-up')"><span>mouseup</span></a>
+<a id="link-down" href="javascript:followed.push('link-down')"><span>mousedown</span></a>
+<a id="link-gone" href="javascript:followed.push('link-gone')"><span>removed</span></a>
+<form id="form"><button id="submit" name="b" value="1"><span>send</span></button></form>
+<label id="check-label"><input type="checkbox" id="check">check</label>
+<div id="sink"></div>
+<iframe id="frame" src="fixtures/shadow-frame.htm"></iframe>
+<script>
+function $(id) { return document.getElementById(id); }
+var rebuilds = 0, submits = 0, followed = [];
+function rebuild() {
+    for (var i = 0; i < 20; i++) {
+        var p = document.createElement("a");
+        p.href = "#filler" + i;
+        p.style.display = i % 2 ? "none" : "inline";
+        p.textContent = "filler";
+        $("sink").appendChild(p);
+    }
+    rebuilds += document.body.offsetHeight > 0 ? 1 : 0;
+    $("sink").textContent = "";
+    rebuilds += document.body.offsetHeight > 0 ? 1 : 0;
+}
+window.addEventListener("message", function () {
+    $("frame").remove();
+    rebuild();
+});
+$("link-click").addEventListener("click", rebuild);
+$("link-up").addEventListener("mouseup", rebuild);
+$("link-down").addEventListener("mousedown", rebuild);
+$("link-gone").addEventListener("mouseup", function () {
+    this.style.display = "none";
+    rebuild();
+});
+["mousedown", "mouseup", "click"].forEach(function (type) {
+    $("submit").addEventListener(type, rebuild);
+    $("check-label").addEventListener(type, rebuild);
+});
+$("form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    rebuild();
+    submits++;
+});
+function follows(name) {
+    return function () { assertEquals(followed.pop(), name); };
+}
+var steps = [
+    ["link-click", follows("link-click")],
+    ["link-up", follows("link-up")],
+    ["link-down", follows("link-down")],
+    ["link-gone", follows("link-gone")],
+    ["submit", function () { assertEquals(submits, 1); }],
+    ["check", function () { assert($("check").checked); }],
+    ["frame", function () { assertEquals($("frame"), null); }]
+];
+function next() {
+    if (steps.length === 0) {
+        test("handlers forced layout", function () { assert(rebuilds >= 20, rebuilds); });
+        done();
+        return;
+    }
+    var step = steps.shift(), r;
+    window.scrollTo(0, 0);
+    r = $(step[0]).getBoundingClientRect();
+    console.log("TEST CLICK " + Math.floor(r.left + Math.min(r.width / 2, 15)) + " " + Math.floor(r.top + Math.min(r.height / 2, 15)));
+    setTimeout(function () {
+        test("click survives a rebuild: " + step[0], step[1]);
+        next();
+    }, 150);
+}
+window.addEventListener("load", function () { setTimeout(next, 100); });
+</script></body></html>

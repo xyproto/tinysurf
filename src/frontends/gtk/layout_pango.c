@@ -40,6 +40,78 @@
 static PangoContext *nsfont_pango_context = NULL;
 static PangoLayout *nsfont_pango_layout = NULL;
 
+#define NSFONT_CACHE_SIZE 4096
+#define NSFONT_CACHE_TEXT 48
+
+struct nsfont_cached_width {
+	uint32_t generation;
+	plot_font_generic_family_t family;
+	plot_style_fixed size;
+	int weight;
+	plot_font_flags_t flags;
+	int width;
+	uint8_t length;
+	char text[NSFONT_CACHE_TEXT];
+};
+
+static struct nsfont_cached_width nsfont_cache[NSFONT_CACHE_SIZE];
+
+static const char *nsfont_family_name(plot_font_generic_family_t family)
+{
+	switch (family) {
+	case PLOT_FONT_FAMILY_SERIF:
+		return nsoption_charp(font_serif);
+	case PLOT_FONT_FAMILY_MONOSPACE:
+		return nsoption_charp(font_mono);
+	case PLOT_FONT_FAMILY_CURSIVE:
+		return nsoption_charp(font_cursive);
+	case PLOT_FONT_FAMILY_FANTASY:
+		return nsoption_charp(font_fantasy);
+	case PLOT_FONT_FAMILY_SANS_SERIF:
+	default:
+		return nsoption_charp(font_sans);
+	}
+}
+
+static uint32_t nsfont_cache_generation(plot_font_generic_family_t family)
+{
+	static uint32_t generation = 1;
+	static char *names[PLOT_FONT_FAMILY_COUNT];
+	static guint serial = 0;
+	const char *name = nsfont_family_name(family);
+	guint now = pango_font_map_get_serial(
+		pango_cairo_font_map_get_default());
+
+	if (family >= PLOT_FONT_FAMILY_COUNT) {
+		family = PLOT_FONT_FAMILY_SANS_SERIF;
+	}
+	if (now != serial || g_strcmp0(names[family], name) != 0) {
+		g_free(names[family]);
+		names[family] = g_strdup(name);
+		serial = now;
+		generation++;
+	}
+	return generation;
+}
+
+static struct nsfont_cached_width *
+nsfont_cache_slot(const plot_font_style_t *fstyle,
+		  const char *string,
+		  size_t length)
+{
+	uint32_t hash = 2166136261u;
+
+	for (size_t i = 0; i < length; i++) {
+		hash = (hash ^ (uint8_t)string[i]) * 16777619u;
+	}
+	hash = (hash ^ (uint32_t)fstyle->size) * 16777619u;
+	hash = (hash ^ (uint32_t)fstyle->weight) * 16777619u;
+	hash = (hash ^ (uint32_t)fstyle->family) * 16777619u;
+	hash = (hash ^ (uint32_t)fstyle->flags) * 16777619u;
+
+	return &nsfont_cache[(hash ^ (hash >> 15)) % NSFONT_CACHE_SIZE];
+}
+
 static inline void nsfont_pango_check(void)
 {
 	if (nsfont_pango_context == NULL) {
@@ -68,8 +140,10 @@ static nserror nsfont_width(const plot_font_style_t *fstyle,
 			    size_t length,
 			    int *width)
 {
+	struct nsfont_cached_width *slot = NULL;
 	PangoFontDescription *desc;
 	PangoRectangle pos;
+	uint32_t generation = 0;
 
 	if (length == 0) {
 		*width = 0;
@@ -77,6 +151,20 @@ static nserror nsfont_width(const plot_font_style_t *fstyle,
 	}
 
 	nsfont_pango_check();
+
+	if (length <= NSFONT_CACHE_TEXT) {
+		generation = nsfont_cache_generation(fstyle->family);
+		slot = nsfont_cache_slot(fstyle, string, length);
+		if (slot->generation == generation && slot->length == length &&
+		    slot->size == fstyle->size &&
+		    slot->weight == fstyle->weight &&
+		    slot->family == fstyle->family &&
+		    slot->flags == fstyle->flags &&
+		    memcmp(slot->text, string, length) == 0) {
+			*width = slot->width;
+			return NSERROR_OK;
+		}
+	}
 
 	desc = nsfont_style_to_description(fstyle);
 	pango_layout_set_font_description(nsfont_pango_layout, desc);
@@ -86,6 +174,17 @@ static nserror nsfont_width(const plot_font_style_t *fstyle,
 
 	pango_layout_index_to_pos(nsfont_pango_layout, length, &pos);
 	*width = PANGO_PIXELS(pos.x);
+
+	if (slot != NULL) {
+		slot->generation = generation;
+		slot->family = fstyle->family;
+		slot->size = fstyle->size;
+		slot->weight = fstyle->weight;
+		slot->flags = fstyle->flags;
+		slot->width = *width;
+		slot->length = (uint8_t)length;
+		memcpy(slot->text, string, length);
+	}
 
 	NSLOG(tinysurf,
 	      DEEPDEBUG,
@@ -233,7 +332,6 @@ static nserror nsfont_split(const plot_font_style_t *fstyle,
 			    int *actual_x)
 {
 	nserror res;
-	PangoContext *context;
 	PangoLayout *layout;
 	PangoFontDescription *desc;
 	size_t split_len;
@@ -241,9 +339,8 @@ static nserror nsfont_split(const plot_font_style_t *fstyle,
 	size_t str_len;
 	PangoRectangle pos;
 
-	context = pango_font_map_create_context(
-		pango_cairo_font_map_get_default());
-	layout = pango_layout_new(context);
+	nsfont_pango_check();
+	layout = nsfont_pango_layout;
 
 	desc = nsfont_style_to_description(fstyle);
 	pango_layout_set_font_description(layout, desc);
@@ -294,9 +391,6 @@ static nserror nsfont_split(const plot_font_style_t *fstyle,
 	*actual_x = PANGO_PIXELS(pos.x);
 
 split_done:
-	g_object_unref(layout);
-	g_object_unref(context);
-
 	NSLOG(tinysurf,
 	      DEEPDEBUG,
 	      "fstyle: %p string:\"%.*s\" / \"%.*s\", length: %" PRIsizet ", "
@@ -361,29 +455,8 @@ nsfont_style_to_description(const plot_font_style_t *fstyle)
 	PangoFontDescription *desc;
 	PangoStyle style = PANGO_STYLE_NORMAL;
 
-	switch (fstyle->family) {
-	case PLOT_FONT_FAMILY_SERIF:
-		desc = pango_font_description_from_string(
-			nsoption_charp(font_serif));
-		break;
-	case PLOT_FONT_FAMILY_MONOSPACE:
-		desc = pango_font_description_from_string(
-			nsoption_charp(font_mono));
-		break;
-	case PLOT_FONT_FAMILY_CURSIVE:
-		desc = pango_font_description_from_string(
-			nsoption_charp(font_cursive));
-		break;
-	case PLOT_FONT_FAMILY_FANTASY:
-		desc = pango_font_description_from_string(
-			nsoption_charp(font_fantasy));
-		break;
-	case PLOT_FONT_FAMILY_SANS_SERIF:
-	default:
-		desc = pango_font_description_from_string(
-			nsoption_charp(font_sans));
-		break;
-	}
+	desc = pango_font_description_from_string(
+		nsfont_family_name(fstyle->family));
 
 	size = (fstyle->size * PANGO_SCALE) / PLOT_STYLE_SCALE;
 

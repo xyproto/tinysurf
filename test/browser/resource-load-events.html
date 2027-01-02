@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Resource load events and window</title><script src="harness.js"></script>
+<script>
+var windowLoads = 0, documentLoads = 0, added = 0, resources = 0;
+window.addEventListener("load", function (e) {
+    windowLoads++;
+    assertEquals(e.target, document);
+}, true);
+document.addEventListener("load", function () { documentLoads++; }, true);
+function whenReady() {
+    if (document.readyState !== "complete" && added < 100000) {
+        added++;
+        window.addEventListener("load", function () { whenReady(); }, true);
+    }
+}
+whenReady();
+function resource() { resources++; }
+</script></head><body>
+<div id="images"></div>
+<script>
+for (var i = 0; i < 40; i++) {
+    var image = new Image();
+    image.onload = resource;
+    image.src = "fixtures/image-" + [16, 32, 64][i % 3] + ".svg?" + i;
+    document.getElementById("images").appendChild(image);
+}
+window.addEventListener("load", function () {
+    setTimeout(function () {
+        test("load events of resources reach the document but not the window", function () {
+            assert(resources > 0, "no image loaded");
+            assertEquals(windowLoads, 1);
+            assert(documentLoads >= resources);
+            assertEquals(added, 1);
+        });
+        test("synthetic load events stop at the document", function () {
+            var before = documentLoads, other = 0;
+            window.addEventListener("other", function () { other++; });
+            document.body.dispatchEvent(new Event("load", { bubbles: true }));
+            document.body.dispatchEvent(new Event("other", { bubbles: true }));
+            assertEquals(windowLoads, 1);
+            assertEquals(documentLoads, before + 1);
+            assertEquals(other, 1);
+        });
+        done();
+    }, 0);
+});
+</script></body></html>

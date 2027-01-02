@@ -215,6 +215,8 @@ void form_add_control(struct form *form, struct form_control *control);
  */
 void form_free_control(struct form_control *control);
 
+void form_unlink_orphan(struct form_control *control);
+
 void form_add_orphan(struct form_control **orphans,
 		     struct form_control *control);
 

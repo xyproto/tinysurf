@@ -51,6 +51,7 @@ typedef struct hubbub_treebuilder_context {
 	element_context *element_stack; /**< Stack of open elements */
 	uint32_t stack_alloc; /**< Number of stack slots allocated */
 	uint32_t current_node; /**< Index of current node in stack */
+	bool opened[UNKNOWN + 1];
 
 	formatting_list_entry *formatting_list; /**< List of active formatting
 						 * elements */

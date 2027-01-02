@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Deep nesting</title><script src="harness.js"></script></head>
+<body><div id="area"></div>
+<script>
+function repeat(open, close, count, content) {
+    return new Array(count + 1).join(open) + content + new Array(count + 1).join(close);
+}
+function measure(open, count) {
+    var area = document.getElementById("area"), start = Date.now(), height;
+    area.innerHTML = repeat(open, "</div>", count, "<b id=\"inner\">x</b>");
+    height = document.getElementById("inner").getBoundingClientRect().height;
+    area.innerHTML = "";
+    assert(height > 0, "nothing was laid out");
+    assert(Date.now() - start < 5000, "layout took too long");
+}
+window.addEventListener("load", function () {
+    test("nested flex rows are laid out in reasonable time", function () {
+        measure("<div style=\"display:flex\">", 60);
+    });
+    test("nested flex columns are laid out in reasonable time", function () {
+        measure("<div style=\"display:flex;flex-direction:column\">", 60);
+    });
+    test("nested flex items with blocks are laid out in reasonable time", function () {
+        measure("<div style=\"display:flex\"><div>", 40);
+    });
+    test("a stretched item keeps its children in place", function () {
+        var area = document.getElementById("area"), outer, inner;
+        area.innerHTML = "<div style=\"display:flex\"><div style=\"height:100px;width:10px\"></div>" +
+            "<div id=\"outer\"><div style=\"display:flex\"><div id=\"inner\" style=\"height:20px;width:30px\"></div></div></div></div>";
+        outer = document.getElementById("outer").getBoundingClientRect();
+        inner = document.getElementById("inner").getBoundingClientRect();
+        assertEquals(outer.height, 100);
+        assertEquals(inner.top, outer.top);
+        assertEquals(inner.height, 20);
+        area.innerHTML = "";
+    });
+    test("a floated flex item with a percentage height is laid out", function () {
+        var area = document.getElementById("area");
+        area.innerHTML = "<div style=\"display:flex;height:100px\"><div id=\"inner\" style=\"float:left;height:50%;width:10px\"></div></div>";
+        assertEquals(document.getElementById("inner").getBoundingClientRect().height, 50);
+        area.innerHTML = "";
+    });
+    test("the parser limits the depth of the tree", function () {
+        var area = document.getElementById("area"), depth = 0, node;
+        area.innerHTML = repeat("<div>", "", 5000, "<i id=\"deepest\">x</i>");
+        assertEquals(area.getElementsByTagName("div").length, 5000);
+        for (node = document.getElementById("deepest"); node !== area; node = node.parentNode) {
+            depth++;
+        }
+        assert(depth < 600, "depth is " + depth);
+        area.innerHTML = "";
+    });
+    test("scripts can build very deep trees", function () {
+        var area = document.getElementById("area"), node = area, start = Date.now(), i;
+        for (i = 0; i < 20000; i++) {
+            node = node.appendChild(document.createElement("div"));
+        }
+        node.textContent = "deep";
+        assertEquals(area.textContent, "deep");
+        area.getBoundingClientRect();
+        area.removeChild(area.firstChild);
+        assertEquals(area.childNodes.length, 0);
+        assert(Date.now() - start < 8000, "took too long");
+    });
+    test("deep trees can be cloned", function () {
+        var root = document.createElement("div"), node = root, i;
+        for (i = 0; i < 2000; i++) {
+            node = node.appendChild(document.createElement("div"));
+        }
+        node.textContent = "deep";
+        assertEquals(root.cloneNode(true).textContent, "deep");
+    });
+    test("nodes cannot be inserted into themselves or their descendants", function () {
+        var a = document.createElement("div"), b = document.createElement("div"), failures = 0;
+        a.appendChild(b);
+        [[a, a], [b, a]].forEach(function (pair) {
+            try {
+                pair[0].appendChild(pair[1]);
+            } catch (e) {
+                failures++;
+            }
+        });
+        assertEquals(failures, 2);
+        assertEquals(b.parentNode, a);
+    });
+    done();
+});
+</script></body></html>

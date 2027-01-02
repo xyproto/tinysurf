@@ -25,6 +25,7 @@
 #include "core/document.h"
 #include "core/doc_fragment.h"
 #include "core/element.h"
+#include "core/nodelist.h"
 #include "core/node.h"
 #include "core/namednodemap.h"
 #include "utils/validate.h"
@@ -59,6 +60,8 @@ typedef struct dom_attr_list {
  */
 static void _dom_element_destroy_classes(struct dom_element *ele)
 {
+	_dom_nodelist_tree_changed();
+
 	/* Destroy the pre-separated class names */
 	if (ele->classes != NULL) {
 		unsigned int class;

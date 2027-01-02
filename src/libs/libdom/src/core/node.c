@@ -32,12 +32,16 @@
 #include "core/element.h"
 #include "core/entity_ref.h"
 #include "core/node.h"
+#include "core/nodelist.h"
 #include "core/pi.h"
 #include "core/range.h"
 #include "core/text.h"
 #include "utils/utils.h"
 #include "utils/validate.h"
 #include "events/mutation_event.h"
+
+static bool entity_nodes_exist;
+static bool mutation_listeners_exist;
 
 static bool _dom_node_permitted_child(const dom_node_internal *parent,
 				      const dom_node_internal *child);
@@ -158,6 +162,9 @@ dom_exception _dom_node_initialise(dom_node_internal *node,
 		node->value = NULL;
 
 	node->type = type;
+	if (type == DOM_ENTITY_NODE || type == DOM_ENTITY_REFERENCE_NODE) {
+		entity_nodes_exist = true;
+	}
 
 	node->parent = NULL;
 	node->first_child = NULL;
@@ -246,6 +253,9 @@ void _dom_node_finalise(dom_node_internal *node)
 
 	/* Destroy all the child nodes of this node */
 	p = node->first_child;
+	if (p != NULL) {
+		_dom_nodelist_tree_changed();
+	}
 	while (p != NULL) {
 		n = p->next;
 		p->parent = NULL;
@@ -747,7 +757,11 @@ dom_exception _dom_node_insert_before(dom_node_internal *node,
 		return DOM_NOT_FOUND_ERR;
 
 	/* Ensure that new_child is not an ancestor of node, nor node itself */
-	for (n = node; n != NULL; n = n->parent) {
+	if (new_child == node) {
+		return DOM_HIERARCHY_REQUEST_ERR;
+	}
+	for (n = new_child->first_child != NULL ? node : NULL; n != NULL;
+	     n = n->parent) {
 		if (n == new_child)
 			return DOM_HIERARCHY_REQUEST_ERR;
 	}
@@ -2235,6 +2249,9 @@ bool _dom_node_readonly(const dom_node_internal *node)
 
 	/* Entity ns and their descendants are read only
 	 * EntityReference ns and their descendants are read only */
+	if (!entity_nodes_exist) {
+		return false;
+	}
 	for (n = node; n != NULL; n = n->parent) {
 		if (n->type == DOM_ENTITY_NODE ||
 		    n->type == DOM_ENTITY_REFERENCE_NODE)
@@ -2298,6 +2315,8 @@ dom_exception _dom_node_attach_range(dom_node_internal *first,
 	bool success = true;
 	dom_node_internal *n;
 
+	_dom_nodelist_tree_changed();
+
 	first->previous = previous;
 	last->next = next;
 
@@ -2357,6 +2376,8 @@ _dom_node_detach_range(dom_node_internal *first, dom_node_internal *last)
 	for (n = last; n != first->previous; n = n->previous)
 		_dom_range_pre_remove(n);
 
+	_dom_nodelist_tree_changed();
+
 	if (first->previous != NULL)
 		first->previous->next = last->next;
 	else
@@ -2381,6 +2402,8 @@ _dom_node_detach_range(dom_node_internal *first, dom_node_internal *last)
 
 	first->previous = NULL;
 	last->next = NULL;
+
+	_dom_nodelist_tree_changed();
 
 	return err;
 }
@@ -2483,6 +2506,15 @@ void _dom_node_remove_pending(dom_node_internal *node)
 	}
 }
 
+static bool _event_type_is_mutation(dom_string *type)
+{
+	return dom_string_byte_length(type) > 7 &&
+	       (memcmp(dom_string_data(type), "DOMNode", 7) == 0 ||
+		memcmp(dom_string_data(type), "DOMAttr", 7) == 0 ||
+		memcmp(dom_string_data(type), "DOMChar", 7) == 0 ||
+		memcmp(dom_string_data(type), "DOMSubt", 7) == 0);
+}
+
 /******************************************************************************
  * Event Target API                                                           *
  ******************************************************************************/
@@ -2493,6 +2525,10 @@ dom_exception _dom_node_add_event_listener(dom_event_target *et,
 					   bool capture)
 {
 	dom_node_internal *node = (dom_node_internal *)et;
+
+	if (_event_type_is_mutation(type)) {
+		mutation_listeners_exist = true;
+	}
 
 	return _dom_event_target_add_event_listener(
 		&node->eti, type, listener, capture);
@@ -2649,6 +2685,10 @@ dom_exception _dom_node_dispatch_event(dom_event_target *et,
 	targets = NULL;
 	ntargets_allocated = 0;
 	ntargets = 0;
+
+	if (mutation && !mutation_listeners_exist) {
+		target = NULL;
+	}
 
 	/* Add interested event listeners to array */
 	for (; target != NULL; target = _dom_node_composed_parent(target)) {

@@ -1330,8 +1330,11 @@ static bool nsgtk_poll_set_equal(const struct nsgtk_poll_set *a,
 }
 #endif
 
+#define NSGTK_EVENT_BUDGET 20000
+
 static void nsgtk_main(void)
 {
+	gint64 deadline;
 #ifndef _WIN32
 	static struct nsgtk_poll_set active;
 	static struct nsgtk_poll_set wanted;
@@ -1347,8 +1350,11 @@ static void nsgtk_main(void)
 		FD_ZERO(&exc_fd_set);
 #endif
 
-		while (g_main_context_pending(NULL))
-			g_main_context_iteration(NULL, TRUE);
+		deadline = g_get_monotonic_time() + NSGTK_EVENT_BUDGET;
+		while (g_main_context_pending(NULL) &&
+		       g_get_monotonic_time() < deadline) {
+			g_main_context_iteration(NULL, FALSE);
+		}
 
 		schedule_run();
 

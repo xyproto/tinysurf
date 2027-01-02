@@ -1360,6 +1360,10 @@ void html__redraw_a_box(struct html_content *html, struct box *box)
 {
 	int x, y;
 
+	if (!html->had_initial_layout) {
+		return;
+	}
+
 	box_coords(box, &x, &y);
 
 	content__request_redraw(
@@ -1417,6 +1421,114 @@ static void html_destroy_iframe(struct content_html_iframe *iframe)
 }
 
 
+struct html_deferred_release {
+	struct html_deferred_release *next;
+	void (*release)(void *);
+	void *data;
+};
+
+static unsigned int html_input_depth = 0;
+static struct html_deferred_release *html_deferred = NULL;
+static struct html_deferred_release **html_deferred_tail = &html_deferred;
+
+void html_input_begin(void)
+{
+	html_input_depth++;
+}
+
+void html_input_end(void)
+{
+	struct html_deferred_release *item;
+
+	assert(html_input_depth > 0);
+
+	while (html_input_depth == 1 && html_deferred != NULL) {
+		item = html_deferred;
+		html_deferred = item->next;
+		if (html_deferred == NULL) {
+			html_deferred_tail = &html_deferred;
+		}
+		item->release(item->data);
+		free(item);
+	}
+	html_input_depth--;
+}
+
+void html_input_release(void (*release)(void *), void *data)
+{
+	struct html_deferred_release *item;
+
+	if (html_input_depth == 0) {
+		release(data);
+		return;
+	}
+
+	item = malloc(sizeof(*item));
+	if (item == NULL) {
+		return;
+	}
+	item->next = NULL;
+	item->release = release;
+	item->data = data;
+	*html_deferred_tail = item;
+	html_deferred_tail = &item->next;
+}
+
+static void html_release_boxes(void *data)
+{
+	talloc_free(data);
+}
+
+static void html_release_control(void *data)
+{
+	form_free_control(data);
+}
+
+static void html_release_iframe_window(void *data)
+{
+	browser_window_destroy_internal(data);
+	free(data);
+}
+
+static void html_detach_box_nodes(struct box *root)
+{
+	struct box *box = root;
+
+	while (box != NULL) {
+		if (box->node != NULL && box_for_node(box->node) == box) {
+			void *old = NULL;
+
+			dom_node_set_user_data(
+				box->node,
+				corestring_dom___ns_key_box_node_data,
+				NULL,
+				NULL,
+				&old);
+		}
+		if (box->children != NULL) {
+			box = box->children;
+			continue;
+		}
+		while (box != root && box->next == NULL) {
+			box = box->parent;
+		}
+		box = box == root ? NULL : box->next;
+	}
+}
+
+static void html_retire_layout(html_content *htmlc)
+{
+	htmlc->unit_len_ctx.root_style = NULL;
+	if (htmlc->bctx != NULL) {
+		if (html_input_depth > 0) {
+			html_detach_box_nodes(htmlc->layout);
+		}
+		html_input_release(html_release_boxes, htmlc->bctx);
+	}
+	htmlc->bctx = NULL;
+	htmlc->layout = NULL;
+}
+
 static void html_free_layout(html_content *htmlc)
 {
 	htmlc->unit_len_ctx.root_style = NULL;
@@ -1442,7 +1554,8 @@ html_free_orphan_controls(html_content *htmlc, struct form_control *focused)
 		if (htmlc->visible_select_menu == control) {
 			htmlc->visible_select_menu = NULL;
 		}
-		form_free_control(control);
+		form_unlink_orphan(control);
+		html_input_release(html_release_control, control);
 	}
 }
 
@@ -1482,8 +1595,8 @@ static void html_free_iframe_windows(struct browser_window **windows, int n)
 				windows[i]->box->iframe = NULL;
 				windows[i]->box = NULL;
 			}
-			browser_window_destroy_internal(windows[i]);
-			free(windows[i]);
+			html_input_release(html_release_iframe_window,
+					   windows[i]);
 		}
 	}
 	free(windows);
@@ -1648,9 +1761,7 @@ static void html_rebuild_layout(html_content *htmlc)
 
 	html_object_release_for_rebuild(htmlc);
 	htmlc->iframe = NULL;
-	html_free_layout(htmlc);
-	htmlc->bctx = NULL;
-	htmlc->layout = NULL;
+	html_retire_layout(htmlc);
 	html_free_orphan_controls(htmlc, focus_gadget);
 
 	html_css_refresh_detached(htmlc);
